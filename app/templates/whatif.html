@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Что если{% endblock %}
+{% block head %}
+<style>
+    .wi-form { display: flex; flex-direction: column; gap: 10px; }
+    .wi-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .cuts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cuts label { flex-direction: row; align-items: center; }
+    .cuts input { position: absolute; opacity: 0; pointer-events: none; }
+    .cuts span { border: 1px solid var(--line); background: var(--surface-2); border-radius: 99px; padding: 6px 12px; font-size: 13px; color: var(--text); cursor: pointer; text-transform: none; letter-spacing: normal; font-weight: 500; }
+    .cuts input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+    .cuts input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .wi-form .row { display: flex; justify-content: flex-end; }
+
+    .result { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #1c7ed6)); color: var(--accent-ink); }
+    .result .k { font-size: 13px; opacity: .85; }
+    .result .big { font-size: 44px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 6px 0 2px; }
+    .result .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+    .result .row3 b { display: block; font-size: 18px; font-weight: 800; }
+    .result .row3 span { font-size: 12px; opacity: .85; }
+    .goal-effect { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 14px; }
+    .goal-effect + .goal-effect { border-top: 1px solid var(--line); }
+    .goal-effect .when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .goal-effect s { color: var(--muted); }
+
+    .idea { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; }
+    .idea + .idea { border-top: 1px solid var(--line); }
+    .idea .t { font-weight: 600; }
+    .idea .m { font-size: 13px; color: var(--muted); }
+    .idea .links { display: flex; gap: 6px; flex-wrap: wrap; }
+    .idea .links a { border: 1px solid var(--line); background: var(--surface-2); border-radius: 99px; padding: 5px 11px; font-size: 13px; color: inherit; text-decoration: none; }
+    .idea .links a:hover { border-color: var(--accent); color: var(--accent); }
+    .idea .links b { color: var(--accent); }
+</style>
+{% endblock %}
+{% macro months(n) %}{% if n is none %}никогда{% elif n == 0 %}уже{% elif n < 12 %}через {{ plural(n, 'месяц', 'месяца', 'месяцев') }}{% else %}через {{ '%.1f'|format(n / 12)|replace('.0', '')|replace('.', ',') }} г.{% endif %}{% endmacro %}
+{% block content %}
+<main class="sub-page">
+    <a class="back" href="/more">‹ Назад</a>
+
+    <section class="panel">
+        <h2>Что если</h2>
+        <p class="lead">Выбери, на чём тратить меньше, и посмотри, сколько набежит. Считаю по последним трём месяцам.</p>
+        <form method="get" action="/whatif" class="wi-form">
+            <label>На чём
+                <select name="target" required>
+                    <optgroup label="Категории">
+                        {% for c in categories %}<option value="category:{{ c }}" {{ 'selected' if target == 'category:' ~ c }}>{{ c }}</option>{% endfor %}
+                    </optgroup>
+                    {% if products %}<optgroup label="Товары">
+                        {% for pr in products %}<option value="product:{{ pr }}" {{ 'selected' if target == 'product:' ~ pr }}>{{ pr }}</option>{% endfor %}
+                    </optgroup>{% endif %}
+                    {% if stores %}<optgroup label="Места">
+                        {% for st in stores %}<option value="store:{{ st }}" {{ 'selected' if target == 'store:' ~ st }}>{{ st }}</option>{% endfor %}
+                    </optgroup>{% endif %}
+                </select>
+            </label>
+            <div class="cuts" role="radiogroup" aria-label="Насколько меньше">
+                {% for value, label in cuts.items() %}
+                <label><input type="radio" name="cut" value="{{ value }}" {{ 'checked' if cut == value }}><span>{{ label|capitalize }}</span></label>
+                {% endfor %}
+            </div>
+            <div class="row"><button type="submit" class="btn btn-primary">Посчитать</button></div>
+        </form>
+    </section>
+
+    {% if result %}
+    {% set r = result %}
+    {% set name = r.target %}
+    <section class="panel result" aria-live="polite">
+        <div class="k">{{ r.cut_label|capitalize }}: {{ name }}{% if r.kind == 'store' %} (место){% endif %}</div>
+        {% if r.base.monthly < 1 %}
+        <div class="big" style="font-size: 22px">За последние три месяца тут почти ничего не тратилось</div>
+        {% else %}
+        <div class="big">{{ r.yearly|round|money }} в год</div>
+        <div class="k">сейчас ~{{ r.base.monthly|round|money }} в месяц{% if r.base.times >= 1 %}, {{ plural(r.base.times|round|int, 'раз', 'раза', 'раз') }}{% endif %}</div>
+        <div class="row3">
+            <div><b>{{ r.monthly|round|money }}</b><span>в месяц</span></div>
+            <div><b>{{ r.yearly|round|money }}</b><span>за год</span></div>
+            <div><b>{{ r.five_years|round|money }}</b><span>за 5 лет</span></div>
+        </div>
+        {% endif %}
+    </section>
+
+    {% if r.goals and r.base.monthly >= 1 %}
+    <section class="panel">
+        <h2 style="margin-bottom: 6px">Цели</h2>
+        {% for g in r.goals %}
+        <div class="goal-effect">
+            <span>{{ g.name }}</span>
+            <span class="when">{% if g.now != g.then %}<s>{{ months(g.now) }}</s> → {% endif %}<b>{{ months(g.then) }}</b></span>
+        </div>
+        {% endfor %}
+        <p class="lead" style="margin: 6px 0 0">Если откладывать всё, что остаётся от дохода при обычных тратах. Цели собираются по очереди, как в «Целях».</p>
+    </section>
+    {% endif %}
+    {% endif %}
+
+    {% if ideas %}
+    <section class="panel">
+        <h2 style="margin-bottom: 4px">Где больше всего набегает</h2>
+        {% for i in ideas %}
+        <div class="idea">
+            <div><div class="t">{{ i.target }}</div><div class="m">~{{ i.monthly|round|money }} в месяц</div></div>
+            <div class="links">
+                <a href="/whatif?target={{ (i.kind ~ ':' ~ i.target)|urlencode }}&cut=100">совсем без — <b>{{ i.yearly|round|money }}</b>/год</a>
+                <a href="/whatif?target={{ (i.kind ~ ':' ~ i.target)|urlencode }}&cut=50">вдвое меньше — <b>{{ (i.yearly / 2)|round|money }}</b>/год</a>
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

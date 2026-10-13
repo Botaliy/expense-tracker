@@ -30,6 +30,9 @@ SUGGEST_MIN_WEEKLY = 10
 
 
 def _scope(kind: str, target: str):
+    """``category``, ``product``, or ``store`` (app.whatif only; "Lidl" and "LIDL " are one)."""
+    if kind == "store":
+        return func.lower(func.trim(Receipt.store_name)) == target.strip().lower()
     return LineItem.category == target if kind == "category" else LineItem.product == target
 
 
@@ -164,10 +167,16 @@ def all_progress(db: Session, today: date | None = None) -> dict:
     }
 
 
-def suggestions(db: Session, today: date | None = None, limit: int = 3) -> list[dict]:
-    """Things worth a week off: frequent buys and optional categories, costliest first."""
+def suggestions(db: Session, today: date | None = None, limit: int = 3, skip_busy: bool = True) -> list[dict]:
+    """Things worth a week off: frequent buys and optional categories, costliest first.
+
+    Ones with a challenge running are left out, unless ``skip_busy`` is off.
+    """
     today = today or date.today()
-    busy = {(c.kind, c.target) for c in db.scalars(select(Challenge).where(Challenge.end >= today))}
+    busy = (
+        {(c.kind, c.target) for c in db.scalars(select(Challenge).where(Challenge.end >= today))}
+        if skip_busy else set()
+    )
     since = today - timedelta(days=30)
 
     candidates = []

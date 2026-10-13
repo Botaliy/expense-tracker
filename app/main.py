@@ -27,6 +27,7 @@ from app.routers import (
     search,
     shopping,
     usage,
+    whatif,
 )
 
 settings = get_settings()
@@ -85,6 +86,7 @@ app.include_router(budgets.router)
 app.include_router(goals.router)
 app.include_router(challenges.router)
 app.include_router(recap.router)
+app.include_router(whatif.router)
 app.include_router(prices.router)
 app.include_router(recurring.router)
 app.include_router(shopping.router)

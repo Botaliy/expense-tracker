@@ -123,6 +123,7 @@
     @keyframes rot { to { transform: rotate(360deg); } }
 
 </style>
+{% include "_challenge_style.html" %}
 {% endblock %}
 {% block content %}
 <main class="dash">
@@ -223,6 +224,12 @@
         </a>
         {% endfor %}
     </section>
+    {% endif %}
+
+    {% if challenges %}
+    <a class="panel goals-panel" href="/challenges" aria-label="Челленджи">
+        {% for p in challenges %}{% include "_challenge.html" %}{% endfor %}
+    </a>
     {% endif %}
 
     {% if goals %}

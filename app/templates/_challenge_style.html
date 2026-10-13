@@ -1,0 +1,13 @@
+<style>
+    .ch + .ch, .ch-item + .ch-item { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .ch-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .ch-head .t { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ch-head .m { font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .ch-days { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 6px; }
+    .ch-days i { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 5px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+    .ch-days i.clean { background: var(--accent); box-shadow: none; }
+    .ch-days i.spent { background: #e8a200; box-shadow: none; }
+    .ch-days i.broken { background: var(--danger); box-shadow: none; }
+    .ch-note { font-size: 13px; color: var(--muted); }
+    .ch.lost .ch-note { color: var(--danger); }
+</style>

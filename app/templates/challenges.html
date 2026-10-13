@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Челленджи{% endblock %}
+{% block head %}
+<style>
+    .ch-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+    .ch-actions form { margin: 0; }
+    .sugg { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; }
+    .sugg + .sugg { border-top: 1px solid var(--line); }
+    .sugg .t { font-weight: 600; }
+    .sugg .m { font-size: 13px; color: var(--muted); }
+    .sugg form { margin: 0; }
+    .own { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .own label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .own label.wide { grid-column: 1 / -1; }
+    .own .row { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+    .score { display: flex; gap: 18px; flex-wrap: wrap; }
+    .score b { font-size: 22px; font-weight: 800; display: block; }
+</style>
+{% include "_challenge_style.html" %}
+{% endblock %}
+{% block content %}
+<main class="sub-page">
+    <a class="back" href="/more">‹ Назад</a>
+
+    <section class="panel">
+        <h2>Челленджи</h2>
+        <p class="lead" style="margin: 0">Неделя без кафе или не больше 30 € на такси: следит само, по чекам и выписке. Сорвался — видно, на чём.</p>
+        {% if r.finished %}
+        <div class="score" style="margin-top: 12px">
+            <span><b>{{ r.won }} из {{ r.finished|length }}</b><span class="muted">выполнено</span></span>
+            {% if r.saved >= 1 %}<span><b>~{{ r.saved|round|money }}</b><span class="muted">сэкономлено</span></span>{% endif %}
+        </div>
+        {% endif %}
+    </section>
+
+    {% if r.current %}
+    <section class="panel">
+        {% for p in r.current %}
+        <div class="ch-item">
+        {% include "_challenge.html" %}
+        <div class="ch-actions">
+            <form method="post" action="/challenges/{{ p.challenge.id }}/delete" onsubmit="return confirm('{{ 'Убрать' if p.state == 'lost' else 'Отменить' }} челлендж?')">
+                <button class="btn btn-ghost btn-sm">{{ 'Убрать' if p.state == 'lost' else 'Отменить' }}</button>
+            </form>
+        </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if suggestions %}
+    <section class="panel">
+        <h2 style="margin-bottom: 4px">Попробуй</h2>
+        <p class="lead" style="margin: 0 0 4px">По тратам за последний месяц.</p>
+        {% for s in suggestions %}
+        <div class="sugg">
+            <div style="min-width: 0">
+                <div class="t">Неделя без: {{ s.target }}</div>
+                <div class="m">обычно ~{{ s.weekly|round|money }} в неделю{% if s.times >= 1 %}, {{ plural(s.times|round|int, 'раз', 'раза', 'раз') }}{% endif %}</div>
+            </div>
+            <form method="post" action="/challenges">
+                <input type="hidden" name="target" value="{{ s.kind }}:{{ s.target }}">
+                <input type="hidden" name="days" value="7">
+                <button class="btn btn-primary btn-sm">Начать</button>
+            </form>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="panel">
+        <h2 style="margin-bottom: 10px">Свой челлендж</h2>
+        <form method="post" action="/challenges" class="own">
+            <label class="wide">На что
+                <select name="target" required>
+                    <optgroup label="Категории">
+                        {% for cat in categories %}<option value="category:{{ cat }}">{{ cat }}</option>{% endfor %}
+                    </optgroup>
+                    {% if products %}
+                    <optgroup label="Товары">
+                        {% for prod in products %}<option value="product:{{ prod }}">{{ prod }}</option>{% endfor %}
+                    </optgroup>
+                    {% endif %}
+                </select>
+            </label>
+            <label>Сколько дней
+                <select name="days">{% for d in durations %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select>
+            </label>
+            <label>Лимит, {{ currency_symbol }}<input type="text" name="limit" inputmode="decimal" placeholder="0 — совсем без"></label>
+            <div class="row"><button type="submit" class="btn btn-primary">Начать с сегодня</button></div>
+        </form>
+    </section>
+
+    {% if r.finished %}
+    <details class="panel">
+        <summary style="cursor: pointer"><b>Прошлые</b> <span class="muted">· {{ r.finished|length }}</span></summary>
+        <div style="margin-top: 12px">
+            {% for p in r.finished %}{% include "_challenge.html" %}{% endfor %}
+        </div>
+    </details>
+    {% endif %}
+</main>
+{% endblock %}

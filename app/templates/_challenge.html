@@ -1,0 +1,26 @@
+{# One challenge's progress: title, a dot per day, and what it says. Expects ``p`` (challenges.Progress). #}
+{% set c = p.challenge %}
+<div class="ch {{ p.state }}">
+    <div class="ch-head">
+        <span class="t">{% if c.limit %}{{ c.target }} ≤ {{ c.limit|round|money }}{% else %}Без: {{ c.target }}{% endif %}</span>
+        <span class="m">
+            {% if p.state == 'active' %}день {{ p.day_number }} из {{ p.length }}
+            {% elif p.state == 'won' %}<span class="pill good">выполнен</span>
+            {% elif p.state == 'lost' %}<span class="pill bad">сорвался</span>
+            {% else %}с {{ c.start|human_date }}{% endif %}
+        </span>
+    </div>
+    <div class="ch-days" role="img" aria-label="{{ plural(p.length, 'день', 'дня', 'дней') }}: {% for d in p.days %}{{ d.state }}{{ ', ' if not loop.last }}{% endfor %}">
+        {% for d in p.days %}<i class="{{ d.state }}" title="{{ d.day|human_date }}{% if d.spent %}: {{ d.spent|money|striptags }}{% endif %}"></i>{% endfor %}
+    </div>
+    <div class="ch-note">
+        {% if p.state == 'lost' %}
+        {{ p.breaker.day|human_date }}: {{ p.breaker.description }}{% if p.breaker.store_name and p.breaker.store_name|lower != p.breaker.description|lower %} в {{ p.breaker.store_name }}{% endif %}, {{ p.breaker.amount|money }}
+        {% elif c.limit %}
+        потрачено {{ p.spent|money }}, осталось {{ p.left|money }}
+        {%- if p.saved >= 1 %} · сэкономлено ~{{ p.saved|round|money }}{% endif %}
+        {% elif p.saved >= 1 %}
+        сэкономлено ~{{ p.saved|round|money }}{{ ' к обычному' if p.state == 'active' }}
+        {% elif p.state == 'active' %}пока держишься{% endif %}
+    </div>
+</div>

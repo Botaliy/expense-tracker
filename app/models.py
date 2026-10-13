@@ -222,3 +222,19 @@ class Goal(Base):
     )
     # Reached and spent: what it took leaves the savings pool.
     done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Challenge(Base):
+    """A few days without (or with little) spending on one thing. See app.challenges."""
+
+    __tablename__ = "challenges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))  # "category" or "product"
+    target: Mapped[str] = mapped_column(String(64))  # the category, or line_items.product
+    limit: Mapped[float] = mapped_column(Float, default=0.0)  # 0: none at all
+    start: Mapped[date] = mapped_column(Date)
+    end: Mapped[date] = mapped_column(Date)  # last day, inclusive
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(UTC)
+    )

@@ -3,7 +3,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import ask, budgets, goals, recurring, review
+from app import ask, budgets, challenges, goals, recurring, review
 from app.auth import get_current_user
 from app.database import get_db
 from app.forecast import predict, upcoming
@@ -70,6 +70,7 @@ def dashboard(
     shopping = upcoming(predict(db)) if summary["is_current"] else None
     budget_alerts = budgets.report(db)["alerts"] if summary["is_current"] else []
     goal_report = goals.report(db) if summary["is_current"] else None
+    current_challenges = challenges.all_progress(db)["current"] if summary["is_current"] else []
     payment_reminders = recurring.reminders(recurring.detect(db)) if summary["is_current"] else []
 
     usual = usual_by_category(db, year, mon)
@@ -100,6 +101,7 @@ def dashboard(
             "items_by_category": items_by_category,
             "nav": month_nav(year, mon),
             "goals": goal_report if goal_report and goal_report["goals"] else None,
+            "challenges": current_challenges,
             "usual": usual,
             "unusual": unusual,
             # Over-budget categories are already in the alerts; don't say it twice.

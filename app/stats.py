@@ -242,3 +242,49 @@ def top_places(db: Session, start: date, end: date, limit: int = 5) -> list[dict
         .limit(limit)
     ).all()
     return [{"name": name, "visits": visits, "amount": amount} for name, visits, amount in rows]
+
+
+# ---------- "usual": what a month normally costs ----------
+
+USUAL_MONTHS = 6
+# A category is "well above usual" past both: half as much again, and enough
+# money to matter (a 3 € category going to 6 € isn't news).
+ABOVE_USUAL_RATIO = 1.5
+ABOVE_USUAL_MIN = 30
+
+
+def usual_months(db: Session, year: int, mon: int) -> list[tuple[int, int]]:
+    """Up to USUAL_MONTHS months before (year, mon) that have any spending."""
+    prev_year, prev_mon = shift_month(year, mon, -1)
+    months = monthly_totals(db, prev_year, prev_mon, USUAL_MONTHS)
+    return [(int(m["key"][:4]), int(m["key"][5:])) for m in months if m["total"] > 0]
+
+
+def usual_bounds(y: int, m: int, year: int, mon: int, today: date | None = None) -> tuple[date, date]:
+    """The part of history month (y, m) to compare with (year, mon).
+
+    The whole month for a finished one. For the month in progress, the same
+    days so far: on the 13th, the 1st-13th of each earlier month. Rent paid on
+    the 1st then counts as usual on the 13th, which a straight 13/31 share of
+    the month wouldn't (one big payment isn't spread over the month).
+    """
+    today = today or date.today()
+    start, end = month_bounds(y, m)
+    if (year, mon) == (today.year, today.month):
+        cutoff = min(today.day, calendar.monthrange(y, m)[1])
+        end = date(y, m, cutoff) + timedelta(days=1)
+    return start, end
+
+
+def usual_by_category(db: Session, year: int, mon: int, today: date | None = None) -> dict[str, float]:
+    """Average spending per category over usual_months(), to the same day (see usual_bounds)."""
+    history = usual_months(db, year, mon)
+    usual: dict[str, float] = {}
+    for y, m in history:
+        for category, amount in category_totals(db, *usual_bounds(y, m, year, mon, today)):
+            usual[category] = usual.get(category, 0.0) + amount / len(history)
+    return usual
+
+
+def above_usual(spent: float, usual: float) -> bool:
+    return usual > 0 and spent > usual * ABOVE_USUAL_RATIO and spent - usual >= ABOVE_USUAL_MIN

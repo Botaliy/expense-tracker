@@ -81,7 +81,7 @@ def test_logging_failure_never_breaks_the_request(logged_in_client, api_key):
     assert _calls() == []
 
 
-def test_usage_page_and_dashboard_link(logged_in_client):
+def test_usage_page_and_more_link(logged_in_client):
     from app.database import SessionLocal
     from app.models import ApiCall
 
@@ -101,9 +101,9 @@ def test_usage_page_and_dashboard_link(logged_in_client):
     assert '<a href="/receipts/3">#3</a>' in page
     assert "Для 1 запроса модели нет в прайсе" in page
 
-    dashboard = logged_in_client.get("/dashboard").text
-    assert 'href="/usage"' in dashboard
-    assert "4 запроса в этом месяце" in dashboard
+    more = logged_in_client.get("/more").text
+    assert 'href="/usage"' in more
+    assert "$0.0109 в этом месяце · 4 запроса" in more
 
 
 def test_empty_usage_page(logged_in_client):

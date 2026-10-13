@@ -83,10 +83,29 @@ def test_dashboard_months_chart_and_category_deltas(logged_in_client):
         assert f">{short}<" in page
     assert 'aria-label="Август 2026: 3 500 €"' in page  # striptags normalises spaces
     assert 'aria-current="page"' in page
-    # Per-category change vs previous month.
-    assert "↓ −1\u00a0000\u00a0€" in page  # Продукты 3000 → 2000
-    assert "↑ +200\u00a0€" in page  # Кафе 500 → 700
-    assert "в прошлом месяце не было" in page  # Техника
+    # Per-category change vs the usual (average of July and August).
+    assert "как обычно" in page  # Продукты: 2000 against (1000 + 3000) / 2
+    assert "↑ +450\u00a0€ к обычному" in page  # Кафе: 700 against 500 / 2
+    assert "обычно не бывает" in page  # Техника
+    assert page.count('class="usual"') == 2
+    assert '<details class="cat hot">' in page  # Кафе is well above usual
+    # Where the month went, as one strip under the total.
+    assert 'aria-label="Продукты 67%, Кафе/рестораны 23%, Техника 10%"' in page
+
+
+def test_dashboard_flags_category_above_usual(logged_in_client):
+    from datetime import date
+
+    from tests.factories import add_expense, months_back
+
+    today = date.today()
+    for n in (1, 2):
+        y, m = months_back(today, n)
+        add_expense(date(y, m, 1), "Wolt", 40, "Кафе/рестораны")
+    add_expense(today.replace(day=1), "Wolt", 200, "Кафе/рестораны")
+
+    page = logged_in_client.get("/dashboard").text
+    assert "Обрати внимание" in page and "при обычных" in page
 
 
 def test_monthly_totals_and_ticks():

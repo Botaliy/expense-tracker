@@ -6,13 +6,14 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.rules import all_rules, delete_rule
 from app.templating import templates
+from app.usage import current_month_usage
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.get("/more", response_class=HTMLResponse)
-def more_page(request: Request):
-    return templates.TemplateResponse(request, "more.html", {})
+def more_page(request: Request, db: Session = Depends(get_db)):
+    return templates.TemplateResponse(request, "more.html", {"api_usage": current_month_usage(db)})
 
 
 @router.get("/rules", response_class=HTMLResponse)

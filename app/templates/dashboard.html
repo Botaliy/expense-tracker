@@ -51,10 +51,6 @@
     .place-bar { height: 4px; border-radius: 99px; background: var(--surface-2); margin-top: 5px; }
     .place-bar span { display: block; height: 100%; border-radius: 99px; background: var(--accent); min-width: 4px; }
 
-    .usage-link { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-decoration: none; color: inherit; padding-block: 14px; }
-    .usage-link:hover { background: var(--surface-2); }
-    .usage-link b { margin-right: 6px; }
-    .usage-cost { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
     /* ---------- categories ---------- */
     .cats { display: flex; flex-direction: column; }
@@ -73,8 +69,11 @@
     .cat-line .name::after { content: '›'; margin-left: 5px; color: var(--muted); display: inline-block; transition: transform .15s ease; }
     .cat[open] .cat-line .name::after { transform: rotate(90deg); }
     .cat-line .amt { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .cat-bar { height: 6px; border-radius: 99px; background: var(--surface-2); margin: 6px 0 4px; }
+    .cat-bar { position: relative; height: 6px; border-radius: 99px; background: var(--surface-2); margin: 6px 0 4px; }
     .cat-bar span { display: block; height: 100%; border-radius: 99px; background: var(--accent); min-width: 6px; }
+    .cat.hot .cat-bar span { background: var(--danger); }
+    /* The usual level for this category: same tick as the forecast's average. */
+    .cat-bar .usual { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 2px; }
     .cat-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
     .cat-meta .delta { font-size: 12px; }
     .cat-meta .delta.same { color: var(--muted); font-weight: 500; }
@@ -89,6 +88,22 @@
     .purchase .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .purchase .what span { color: var(--muted); }
     .purchase .amt { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+
+    /* ---------- where the month went: one stacked strip under the total ---------- */
+    .mix { display: flex; gap: 2px; height: 10px; margin-top: 14px; border-radius: 99px; overflow: hidden; text-decoration: none; }
+    .mix span { background: var(--c); min-width: 3px; }
+    .mix-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--muted); text-decoration: none; }
+    .mix-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 99px; background: var(--c); margin-right: 6px; vertical-align: 1px; }
+    .mix-legend b { color: var(--text); font-weight: 600; }
+
+    /* ---------- folded panels: open on demand ---------- */
+    details.fold > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    details.fold > summary::-webkit-details-marker { display: none; }
+    details.fold > summary h2::after { content: '›'; margin-left: 6px; color: var(--muted); display: inline-block; transition: transform .15s ease; }
+    details.fold[open] > summary h2::after { transform: rotate(90deg); }
+    details.fold > summary .muted { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    details.fold[open] > summary { margin-bottom: 10px; }
+    details.fold[open] > summary .muted { display: none; }
 
     /* ---------- Claude's review of the month ---------- */
     .review-text { max-width: 68ch; }
@@ -123,6 +138,19 @@
             {%- if s.is_current %} · на {{ s.today.day }} {{ s.month_genitive }}{% endif %}
         </div>
 
+        {% set positive = s.by_category|selectattr(1, 'gt', 0)|list %}
+        {% if positive|length > 1 %}
+        {% set positive_total = positive|sum(attribute=1) %}
+        <a class="mix" href="#cats-title" role="img"
+           aria-label="{% for cat, amount in positive %}{{ cat }} {{ (amount / positive_total * 100)|round|int }}%{{ ', ' if not loop.last }}{% endfor %}">
+            {% for cat, amount in positive %}<span style="--c: {{ cat|cat_color }}; flex: {{ amount }}" title="{{ cat }}"></span>{% endfor %}
+        </a>
+        <a class="mix-legend" href="#cats-title" aria-hidden="true">
+            {% for cat, amount in positive[:4] %}<span><i style="--c: {{ cat|cat_color }}"></i>{{ cat }} <b>{{ (amount / positive_total * 100)|round|int }}%</b></span>{% endfor %}
+            {% if positive|length > 4 %}<span>ещё {{ positive|length - 4 }} ›</span>{% endif %}
+        </a>
+        {% endif %}
+
         {% if forecast %}
         {% set fc = forecast %}
         {% set scale = [fc.projected, fc.average or 0]|max * 1.04 %}
@@ -156,7 +184,7 @@
         {% endif %}
     </section>
 
-    {% if budget_alerts or payment_reminders %}
+    {% if budget_alerts or payment_reminders or unusual_alerts %}
     <section class="panel" aria-labelledby="alerts-title">
         <div class="panel-head"><h2 id="alerts-title">Обрати внимание</h2></div>
         {% for b in budget_alerts %}
@@ -169,6 +197,15 @@
                 </div>
             </div>
             <span class="pill {{ 'bad' if b.status == 'over' else '' }}">{{ (b.share * 100)|round|int }}%</span>
+        </a>
+        {% endfor %}
+        {% for u in unusual_alerts %}
+        <a class="list-row" href="#cats-title" style="color: inherit; text-decoration: none">
+            <div style="min-width:0">
+                <div class="t">{{ u.category|cat_icon }} {{ u.category }}</div>
+                <div class="m">{{ u.amount|round|money }} при обычных ~{{ u.usual|round|money }}{{ ' к этому дню' if s.is_current }}</div>
+            </div>
+            <span class="pill bad">×{{ '%.1f'|format(u.amount / u.usual)|replace('.', ',') }}</span>
         </a>
         {% endfor %}
         {% for r in payment_reminders %}
@@ -217,28 +254,34 @@
     <section class="panel" aria-labelledby="cats-title">
         <div class="panel-head">
             <h2 id="cats-title">Категории</h2>
-            {% if s.by_category %}<span class="muted">изменение к {{ s.prev_month_dative }}</span>{% endif %}
+            {% if s.by_category and usual %}<span class="muted">засечка — обычно{{ ' к этому дню' if s.is_current }}</span>{% endif %}
         </div>
         {% if s.by_category %}
-        {% set max_amount = s.by_category[0][1] %}
+        {% set hot = unusual|map(attribute='category')|list %}
+        {% set ns = namespace(scale=0) %}
+        {% for cat, amount in s.by_category %}{% set ns.scale = [ns.scale, amount, usual.get(cat, 0)]|max %}{% endfor %}
         <div class="cats">
             {% for cat, amount in s.by_category %}
-            {% set prev = s.prev_by_category.get(cat, 0) %}
-            {% set diff = amount - prev %}
-            <details class="cat">
+            {% set typical = usual.get(cat, 0) %}
+            {% set diff = amount - typical %}
+            <details class="cat{{ ' hot' if cat in hot }}">
                 <summary>
                     <span class="ico" style="--c: {{ cat|cat_color }}" aria-hidden="true">{{ cat|cat_icon }}</span>
                     <div>
                         <div class="cat-line"><span class="name">{{ cat }}</span><span class="amt">{{ amount|money }}</span></div>
-                        <div class="cat-bar"><span style="width: {{ (amount / max_amount * 100) if max_amount > 0 else 0 }}%"></span></div>
+                        <div class="cat-bar">
+                            <span style="width: {{ (amount / ns.scale * 100) if ns.scale > 0 else 0 }}%"></span>
+                            {% if typical > 0 %}<i class="usual" style="left: {{ typical / ns.scale * 100 }}%" title="обычно {{ typical|round|money|striptags }}"></i>{% endif %}
+                        </div>
                         <div class="cat-meta">
                             <span>{{ ((amount / s.total * 100) if s.total else 0)|round|int }}% трат</span>
-                            {% if not prev %}
-                            <span class="delta same">в прошлом месяце не было</span>
-                            {% elif diff|abs < 1 %}
-                            <span class="delta same">без изменений</span>
+                            {% if not usual %}
+                            {% elif not typical %}
+                            <span class="delta same">обычно не бывает</span>
+                            {% elif diff|abs < [5, typical * 0.1]|max %}
+                            <span class="delta same">как обычно</span>
                             {% else %}
-                            <span class="delta {{ 'up' if diff > 0 else 'down' }}">{{ '↑ +' if diff > 0 else '↓ −' }}{{ (diff|abs|round)|money }}</span>
+                            <span class="delta {{ 'up' if diff > 0 else 'down' }}">{{ '↑ +' if diff > 0 else '↓ −' }}{{ (diff|abs|round)|money }} к обычному</span>
                             {% endif %}
                         </div>
                     </div>
@@ -261,8 +304,8 @@
     </section>
 
     {% if top_items %}
-    <section class="panel" aria-labelledby="top-items-title">
-        <div class="panel-head"><h2 id="top-items-title">Самые крупные покупки</h2></div>
+    <details class="panel fold">
+        <summary><h2>Самые крупные покупки</h2><span class="muted">{{ top_items[0].description }} · {{ top_items[0].amount|money(top_items[0].currency) }}</span></summary>
         <div class="top-list">
             {% for it in top_items %}
             <a class="top-row" href="/receipts/{{ it.receipt_id }}">
@@ -275,12 +318,12 @@
             </a>
             {% endfor %}
         </div>
-    </section>
+    </details>
     {% endif %}
 
     {% if top_places %}
-    <section class="panel" aria-labelledby="top-places-title">
-        <div class="panel-head"><h2 id="top-places-title">Где тратил больше всего</h2></div>
+    <details class="panel fold">
+        <summary><h2>Где тратил больше всего</h2><span class="muted">{{ top_places[0].name }} · {{ top_places[0].amount|money }}</span></summary>
         {% set place_max = top_places[0].amount %}
         <div class="top-list">
             {% for p in top_places %}
@@ -295,15 +338,7 @@
             </div>
             {% endfor %}
         </div>
-    </section>
+    </details>
     {% endif %}
-
-    <a class="panel usage-link" href="/usage">
-        <span>
-            <b>Claude</b>
-            <span class="muted">{{ plural(api_usage.calls, 'запрос', 'запроса', 'запросов') }} в этом месяце</span>
-        </span>
-        <span class="usage-cost">{{ api_usage.cost|usd }} ›</span>
-    </a>
 </main>
 {% endblock %}

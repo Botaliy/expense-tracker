@@ -6,9 +6,9 @@ here, plus the same read-only ``run_sql`` tool as app.ask to dig into
 details ("which cafés?"). The result is stored per month, so the dashboard
 shows it again for free; "update" asks for a fresh one.
 
-"Usual" is the average of up to six previous months that have any spending.
-For a month still in progress it is scaled to the same day: on the 10th of a
-30-day month the usual is a third of a usual month.
+"Usual" (see app.stats) is the average of up to six previous months that have any spending.
+For a month still in progress it covers the same days of earlier months: on
+the 10th, what the 1st-10th usually cost.
 """
 
 import calendar
@@ -25,13 +25,13 @@ from app.stats import (
     category_totals,
     effective_date,
     month_bounds,
-    monthly_totals,
-    shift_month,
     top_items,
     top_places,
+    usual_bounds,
+    usual_by_category,
+    usual_months,
 )
 
-HISTORY_MONTHS = 6
 # A product bought at least this often in the month is a habit worth a line.
 FREQUENT_BUYS = 3
 
@@ -65,13 +65,6 @@ def _ratio(spent: float, usual: float) -> str:
     return f"x{spent / usual:.2f}"
 
 
-def _history_months(db: Session, year: int, mon: int) -> list[tuple[int, int]]:
-    """Previous months (up to HISTORY_MONTHS) that have any spending."""
-    prev_year, prev_mon = shift_month(year, mon, -1)
-    months = monthly_totals(db, prev_year, prev_mon, HISTORY_MONTHS)
-    return [(int(m["key"][:4]), int(m["key"][5:])) for m in months if m["total"] > 0]
-
-
 def _products(db: Session, start: date, end: date) -> dict[str, tuple[int, float]]:
     rows = db.execute(
         select(LineItem.product, func.count(), func.sum(LineItem.amount))
@@ -88,21 +81,17 @@ def digest(db: Session, year: int, mon: int, today: date | None = None) -> str:
     start, end = month_bounds(year, mon)
     days_in_month = calendar.monthrange(year, mon)[1]
     in_progress = (year, mon) == (today.year, today.month)
-    share = today.day / days_in_month if in_progress else 1.0
     if in_progress:
         end = min(end, date.fromordinal(today.toordinal() + 1))
 
-    history = _history_months(db, year, mon)
+    history = usual_months(db, year, mon)
     n = len(history)
-    usual_by_cat: dict[str, float] = {}
+    usual_by_cat = usual_by_category(db, year, mon, today)
     usual_products: dict[str, tuple[float, float]] = {}
     for y, m in history:
-        h_start, h_end = month_bounds(y, m)
-        for cat, amount in category_totals(db, h_start, h_end):
-            usual_by_cat[cat] = usual_by_cat.get(cat, 0.0) + amount / n * share
-        for product, (count, amount) in _products(db, h_start, h_end).items():
+        for product, (count, amount) in _products(db, *usual_bounds(y, m, year, mon, today)).items():
             c, a = usual_products.get(product, (0.0, 0.0))
-            usual_products[product] = (c + count / n * share, a + amount / n * share)
+            usual_products[product] = (c + count / n, a + amount / n)
 
     by_cat = dict(category_totals(db, start, end))
     total = sum(by_cat.values())
@@ -113,7 +102,7 @@ def digest(db: Session, year: int, mon: int, today: date | None = None) -> str:
     if in_progress:
         lines.append(
             f"In progress: day {today.day} of {days_in_month}. "
-            "'Usual' figures below are scaled to the same day of the month."
+            "'Usual' figures below cover the same days of earlier months."
         )
     if n:
         lines.append(f"'Usual' = average of the previous {n} month(s) with spending.")

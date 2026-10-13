@@ -34,13 +34,14 @@ def test_digest_compares_with_usual(client):
     assert "In progress" not in text
 
 
-def test_digest_scales_usual_for_month_in_progress(client):
+def test_digest_compares_month_in_progress_with_same_days(client):
     _history(client)
     with session() as db:
-        # 15 of 31 August days gone: the usual cafés are 50 × 15/31.
-        text = review.digest(db, 2026, 8, today=date(2026, 8, 15))
-    assert "In progress: day 15 of 31" in text
-    assert f"| {50 * 15 / 31:.2f} |" in text
+        # On the 11th, June's and July's cafés (the 10th) count, their groceries (the 12th) don't yet.
+        text = review.digest(db, 2026, 8, today=date(2026, 8, 11))
+    assert "In progress: day 11 of 31" in text
+    assert "- Кафе/рестораны: 112.50 | 50.00 | x2.25" in text
+    assert "- Продукты: 0.00 | 200.00" not in text and "| 0.00 | -" not in text
 
 
 def test_review_button_generates_and_stores(logged_in_client, monkeypatch):

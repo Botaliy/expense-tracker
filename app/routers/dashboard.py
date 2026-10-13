@@ -19,9 +19,10 @@ from app.stats import (
     parse_month,
     top_items,
     top_places,
+    above_usual,
+    usual_by_category,
 )
 from app.templating import templates
-from app.usage import current_month_usage
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -70,6 +71,12 @@ def dashboard(
     budget_alerts = budgets.report(db)["alerts"] if summary["is_current"] else []
     payment_reminders = recurring.reminders(recurring.detect(db)) if summary["is_current"] else []
 
+    usual = usual_by_category(db, year, mon)
+    unusual = [
+        {"category": cat, "amount": amount, "usual": usual[cat]}
+        for cat, amount in summary["by_category"]
+        if above_usual(amount, usual.get(cat, 0.0))
+    ]
     saved_review = review.get(db, year, mon)
 
     months = monthly_totals(db, year, mon)
@@ -86,12 +93,17 @@ def dashboard(
             "payment_reminders": payment_reminders,
             "top_items": top_items(db, start, end),
             "top_places": top_places(db, start, end),
-            "api_usage": current_month_usage(db),
             "months": months,
             "ticks": ticks,
             "axis_max": ticks[-1] or 1,
             "items_by_category": items_by_category,
             "nav": month_nav(year, mon),
+            "usual": usual,
+            "unusual": unusual,
+            # Over-budget categories are already in the alerts; don't say it twice.
+            "unusual_alerts": [
+                u for u in unusual if u["category"] not in {b.category for b in budget_alerts}
+            ] if summary["is_current"] else [],
             "review": saved_review,
             "review_stale": saved_review is not None and review.is_stale(saved_review, summary["total"]),
         },

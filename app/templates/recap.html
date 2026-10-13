@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Итоги · {{ p.title }}{% endblock %}
+{% block head %}
+<style>
+    .tabs { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 14px; }
+    .tabs a { flex: 1; text-align: center; padding: 7px 0; border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; }
+    .tabs a[aria-current] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+    .period { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
+    .period a, .period .off { font-size: 22px; text-decoration: none; color: var(--text); padding: 0 8px; }
+    .period .off { color: var(--line); }
+    .period h1 { font-size: 20px; margin: 0; text-align: center; }
+
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .card { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 18px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .card.wide { grid-column: 1 / -1; }
+    .card .k { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+    .card .big { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; overflow-wrap: anywhere; }
+    .card .mid { font-size: 22px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; overflow-wrap: anywhere; }
+    .card .s { font-size: 13px; color: var(--muted); }
+    .card.hero { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #1c7ed6)); color: var(--accent-ink); }
+    .card.hero .k, .card.hero .s { color: inherit; opacity: .8; }
+    .card.hero .big { font-size: 46px; }
+    .card.tint { background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+    .card .emoji { font-size: 28px; line-height: 1; }
+
+    .wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 70px; margin-top: 10px; }
+    .wk span { background: var(--bar-muted); border-radius: 6px 6px 2px 2px; min-height: 3px; }
+    .wk span.top { background: var(--accent); }
+    .wk-labels { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
+
+    .split { display: flex; height: 12px; gap: 2px; border-radius: 99px; overflow: hidden; margin-top: 10px; }
+    .split span { background: var(--c); min-width: 3px; }
+    @media (max-width: 420px) { .card .big { font-size: 28px; } .card.hero .big { font-size: 38px; } }
+</style>
+{% endblock %}
+{% block content %}
+<main class="sub-page">
+    <a class="back" href="/more">‹ Назад</a>
+
+    <section>
+        <nav class="tabs" aria-label="Период">
+            {% for k, label in [('month', 'Месяц'), ('quarter', 'Квартал'), ('year', 'Год')] %}
+            <a href="/recap?period={{ k }}" {% if p.kind == k %}aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+        <div class="period">
+            <a href="/recap?period={{ p.kind }}&key={{ nav.prev }}" aria-label="Раньше">‹</a>
+            <h1>{{ p.title }}</h1>
+            {% if nav.next %}<a href="/recap?period={{ p.kind }}&key={{ nav.next }}" aria-label="Позже">›</a>{% else %}<span class="off" aria-hidden="true">›</span>{% endif %}
+        </div>
+    </section>
+
+    {% if not r.total %}
+    <section class="panel"><div class="empty-state">{{ 'Этот период ещё не начался.' if r.days == 0 else 'За этот период трат нет.' }}</div></section>
+    {% else %}
+    <div class="cards">
+        <div class="card hero wide">
+            <span class="k">Потрачено{{ ' на сегодня' if r.in_progress }}</span>
+            <span class="big">{{ r.total|round|money }}</span>
+            <span class="s">
+                ≈ {{ r.per_day|round|money }} в день · {{ plural(r.receipts, 'покупка', 'покупки', 'покупок') }} в {{ plural(r.stores, 'месте', 'местах', 'местах') }}
+                {% if r.delta_pct is not none %}<br>{{ '↑' if r.delta_pct > 0 else '↓' }} {{ r.delta_pct|abs }}% к прошлому {{ {'month': 'месяцу', 'quarter': 'кварталу', 'year': 'году'}[p.kind] }}{{ ' за те же дни' if r.in_progress }}{% endif %}
+            </span>
+            <div class="split" aria-hidden="true">
+                {% for cat, amount in r.categories if amount > 0 %}<span style="--c: {{ cat|cat_color }}; flex: {{ amount }}"></span>{% endfor %}
+            </div>
+        </div>
+
+        {% set cat, amount = r.top_category %}
+        <div class="card tint" style="--c: {{ cat|cat_color }}">
+            <span class="emoji" aria-hidden="true">{{ cat|cat_icon }}</span>
+            <span class="k">Главная категория{{ ' (кроме жилья и связи)' if r.top_category[0] != r.categories[0][0] }}</span>
+            <span class="mid">{{ cat }}</span>
+            <span class="s">{{ amount|round|money }} · {{ (amount / r.total * 100)|round|int }}% всех трат</span>
+        </div>
+
+        {% if r.place %}
+        <div class="card">
+            <span class="emoji" aria-hidden="true">📍</span>
+            <span class="k">Место {{ 'года' if p.kind == 'year' else 'квартала' if p.kind == 'quarter' else 'месяца' }}</span>
+            <span class="mid">{{ r.place.name }}</span>
+            <span class="s">{{ plural(r.place.visits, 'раз', 'раза', 'раз') }}, {{ r.place.amount|round|money }}</span>
+        </div>
+        {% endif %}
+
+        {% if r.product %}
+        <div class="card">
+            <span class="emoji" aria-hidden="true">🔁</span>
+            <span class="k">Чаще всего брал</span>
+            <span class="mid">{{ r.product.name }}</span>
+            <span class="s">{{ plural(r.product.times, 'раз', 'раза', 'раз') }} на {{ r.product.amount|round|money }}</span>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <span class="emoji" aria-hidden="true">💥</span>
+            <span class="k">Самый дорогой день</span>
+            <span class="mid">{{ r.top_day.day|short_date }}</span>
+            <span class="s">{{ r.top_day.amount|round|money }}{% if r.top_day.store %}, больше всего — {{ r.top_day.store }}{% endif %}</span>
+        </div>
+
+        {% if r.biggest %}
+        <a class="card" href="/receipts/{{ r.biggest.receipt_id }}" style="color: inherit; text-decoration: none">
+            <span class="emoji" aria-hidden="true">🏷️</span>
+            <span class="k">Самая крупная покупка</span>
+            <span class="mid">{{ r.biggest.amount|money(r.biggest.currency) }}</span>
+            <span class="s">{{ r.biggest.description }}{% if r.biggest.store_name and r.biggest.store_name|lower != r.biggest.description|lower %} · {{ r.biggest.store_name }}{% endif %}</span>
+        </a>
+        {% endif %}
+
+        <div class="card">
+            <span class="emoji" aria-hidden="true">🧘</span>
+            <span class="k">Дольше всего без трат</span>
+            <span class="mid">{{ plural(r.streak.days, 'день', 'дня', 'дней') }}</span>
+            <span class="s">{% if r.streak.days %}по {{ r.streak.end|short_date }}{% else %}ни дня без покупок{% endif %}</span>
+        </div>
+
+        <div class="card wide">
+            <span class="k">Самый дорогой день недели</span>
+            <span class="mid">{{ r.weekday.name|capitalize }}</span>
+            <span class="s">в среднем {{ r.weekday.avg|round|money }} против {{ r.weekday.overall|round|money }} в обычный день, без жилья и связи</span>
+            {% set wmax = r.weekday.bars|map(attribute='avg')|max %}
+            <div class="wk" role="img" aria-label="{% for b in r.weekday.bars %}{{ b.short }} {{ b.avg|round|int }} €{{ ', ' if not loop.last }}{% endfor %}">
+                {% for b in r.weekday.bars %}<span class="{{ 'top' if b.avg == wmax }}" style="height: {{ (b.avg / wmax * 100) if wmax else 0 }}%"></span>{% endfor %}
+            </div>
+            <div class="wk-labels" aria-hidden="true">{% for b in r.weekday.bars %}<span>{{ b.short }}</span>{% endfor %}</div>
+        </div>
+
+        {% if r.grew %}
+        <div class="card{{ ' wide' if not r.shrank }}">
+            <span class="emoji" aria-hidden="true">📈</span>
+            <span class="k">Выросло сильнее всего</span>
+            <span class="mid">{{ r.grew[0] }}</span>
+            <span class="s delta up">+{{ r.grew[1]|round|money }}</span>
+        </div>
+        {% endif %}
+        {% if r.shrank %}
+        <div class="card{{ ' wide' if not r.grew }}">
+            <span class="emoji" aria-hidden="true">📉</span>
+            <span class="k">Сильнее всего упало</span>
+            <span class="mid">{{ r.shrank[0] }}</span>
+            <span class="s delta down">−{{ (-r.shrank[1])|round|money }}</span>
+        </div>
+        {% endif %}
+
+        {% if r.won or r.goals_done %}
+        <div class="card wide">
+            <span class="emoji" aria-hidden="true">🏆</span>
+            <span class="k">Достижения</span>
+            {% if r.won %}<span class="s">Челленджи: {% for c in r.won %}{{ 'без: ' ~ c.target if not c.limit else c.target ~ ' ≤ ' ~ (c.limit|round|int) ~ ' €' }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}
+            {% if r.goals_done %}<span class="s">Цели: {% for g in r.goals_done %}{{ g.name }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</main>
+{% endblock %}

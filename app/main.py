@@ -21,6 +21,7 @@ from app.routers import (
     goals,
     more,
     prices,
+    recap,
     receipts,
     recurring,
     search,
@@ -83,6 +84,7 @@ app.include_router(bank.router)
 app.include_router(budgets.router)
 app.include_router(goals.router)
 app.include_router(challenges.router)
+app.include_router(recap.router)
 app.include_router(prices.router)
 app.include_router(recurring.router)
 app.include_router(shopping.router)

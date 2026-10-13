@@ -191,3 +191,34 @@ class MonthReview(Base):
     # The month's spending when it was written: a different total now means
     # receipts were added or changed since, and the review may be out of date.
     spent: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class Income(Base):
+    """Monthly income from ``month`` on, until a later row. See app.goals."""
+
+    __tablename__ = "incomes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    month: Mapped[str] = mapped_column(String(7), unique=True)  # YYYY-MM
+    amount: Mapped[float] = mapped_column(Float)
+
+
+class Goal(Base):
+    """Something to save up for. See app.goals."""
+
+    __tablename__ = "goals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    target: Mapped[float] = mapped_column(Float)
+    # The month to have it by; None for "some day".
+    deadline: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Money already put aside for it before the app started counting.
+    saved_before: Mapped[float] = mapped_column(Float, default=0.0)
+    # Savings count from this month on (YYYY-MM): the month the goal was added.
+    start_month: Mapped[str] = mapped_column(String(7))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(UTC)
+    )
+    # Reached and spent: what it took leaves the savings pool.
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

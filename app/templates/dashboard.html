@@ -105,6 +105,11 @@
     details.fold[open] > summary { margin-bottom: 10px; }
     details.fold[open] > summary .muted { display: none; }
 
+    .goals-panel { display: block; color: inherit; text-decoration: none; }
+    .goals-panel .goal-line + .goal-line { margin-top: 10px; }
+    .goals-panel .cat-line .muted { font-size: 13px; white-space: nowrap; }
+    .goals-panel .cat-line .name::after { content: none; }
+
     /* ---------- Claude's review of the month ---------- */
     .review-text { max-width: 68ch; }
     .review-text p { margin: 0 0 8px; }
@@ -218,6 +223,26 @@
         </a>
         {% endfor %}
     </section>
+    {% endif %}
+
+    {% if goals %}
+    <a class="panel goals-panel" href="/goals" aria-labelledby="goals-title">
+        <div class="panel-head">
+            <h2 id="goals-title">Цели</h2>
+            {% if goals.left_this_month is not none and goals.need %}
+            <span class="delta {{ 'down' if goals.left_this_month >= 0 else 'up' }}">
+                {% if goals.left_this_month >= 0 %}можно ещё {{ goals.left_this_month|round|money }} в этом месяце
+                {% else %}на {{ (-goals.left_this_month)|round|money }} больше плана{% endif %}
+            </span>
+            {% endif %}
+        </div>
+        {% for line in goals.goals[:3] %}
+        <div class="goal-line">
+            <div class="cat-line"><span class="name">{{ line.goal.name }}</span><span class="muted">{{ line.have|round|money }} из {{ line.goal.target|round|money }}</span></div>
+            <div class="cat-bar"><span style="width: {{ line.share * 100 }}%"></span></div>
+        </div>
+        {% endfor %}
+    </a>
     {% endif %}
 
     {% if s.total or review %}

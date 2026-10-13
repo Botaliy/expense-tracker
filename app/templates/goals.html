@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Цели{% endblock %}
+{% block head %}
+<style>
+    .sum { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .sum b { font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+    .inline-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .inline-form input { width: 9rem; padding: 6px 10px; }
+    .g-row { padding: 14px 0; border-top: 1px solid var(--line); }
+    .g-row:first-of-type { border-top: 0; padding-top: 4px; }
+    .g-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .g-head .t { font-weight: 600; }
+    .g-head .a { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .g-bar { height: 8px; border-radius: 99px; background: var(--surface-2); margin: 8px 0 6px; }
+    .g-bar span { display: block; height: 100%; border-radius: 99px; background: var(--accent); min-width: 4px; }
+    .g-row.late .g-bar span { background: var(--danger); }
+    .g-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .g-actions { display: flex; gap: 6px; margin-top: 8px; }
+    .g-actions form { margin: 0; }
+    .new-goal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .new-goal label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .new-goal label.wide { grid-column: 1 / -1; }
+    .new-goal .row { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+    .hist { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .hist .h { color: var(--muted); font-size: 12px; }
+    .hist .n { text-align: right; }
+</style>
+{% endblock %}
+{% block content %}
+<main class="sub-page">
+    <a class="back" href="/more">‹ Назад</a>
+
+    <section class="panel">
+        <h2>Цели</h2>
+        {% if r.income is none %}
+        <p class="lead">Приложение видит только траты. Чтобы считать, сколько получается отложить, укажи доход в месяц: накопления = доход − траты.</p>
+        {% elif r.goals and r.allowance is not none and r.need %}
+        <div class="sum" style="margin: 8px 0 4px">
+            <b class="num">{{ r.allowance|round|money }}</b>
+            <span class="muted">можно тратить в месяц, чтобы успеть ко всем целям</span>
+        </div>
+        <p class="lead" style="margin: 0">
+            {% if r.left_this_month >= 0 %}В этом месяце осталось {{ r.left_this_month|round|money }}.
+            {% else %}В этом месяце уже на {{ (-r.left_this_month)|round|money }} больше.
+            {% endif %}
+            {% if r.projected %}К концу месяца траты будут ≈ {{ r.projected|round|money }} —
+            <span class="delta {{ 'down' if r.on_track else 'up' }}">{{ 'укладываешься' if r.on_track else 'не укладываешься' }}</span>.
+            {% elif r.usual_spend %}Обычно тратишь {{ r.usual_spend|round|money }} в месяц.{% endif %}
+        </p>
+        {% elif r.goals %}
+        <p class="lead" style="margin: 0">Отложено {{ r.pool|round|money }}. У целей нет срока — темп не считаю.</p>
+        {% else %}
+        <p class="lead" style="margin: 0">Добавь, на что копишь: сумму и к какому месяцу. Будет видно, сколько можно тратить, чтобы успеть.</p>
+        {% endif %}
+        <form method="post" action="/goals/income" class="inline-form" style="margin-top: 12px">
+            <span class="muted" style="font-size: 13px">Доход в месяц</span>
+            <input type="text" name="amount" inputmode="decimal" required value="{{ r.income|plain_amount if r.income is not none else '' }}" placeholder="например, 3000" aria-label="Доход в месяц, {{ currency_symbol }}">
+            <button type="submit" class="btn btn-secondary btn-sm">{{ 'Сохранить' if r.income is none else 'Изменить' }}</button>
+        </form>
+    </section>
+
+    {% if r.goals %}
+    <section class="panel">
+        {% for line in r.goals %}
+        {% set g = line.goal %}
+        <div class="g-row {{ 'late' if line.months_left == 0 and not line.reached }}">
+            <div class="g-head">
+                <span class="t">{{ g.name }}</span>
+                <span class="a">{{ line.have|round|money }} <span class="muted" style="font-weight: 500">из {{ g.target|round|money }}</span></span>
+            </div>
+            <div class="g-bar" role="img" aria-label="Накоплено {{ (line.share * 100)|round|int }}%"><span style="width: {{ line.share * 100 }}%"></span></div>
+            <div class="g-meta">
+                <span>
+                    {% if line.reached %}хватает ✓
+                    {% elif g.deadline is none %}без срока
+                    {% elif line.months_left == 0 %}срок {{ g.deadline|by_month }} прошёл, не хватает {{ line.left|round|money }}
+                    {% else %}{{ g.deadline|by_month }} · по {{ line.per_month|round|money }} в месяц
+                    {% endif %}
+                </span>
+                <span>{{ (line.share * 100)|round|int }}%</span>
+            </div>
+            <div class="g-actions">
+                {% if line.reached %}
+                <form method="post" action="/goals/{{ g.id }}/done"><button class="btn btn-primary btn-sm">Купил — закрыть</button></form>
+                {% endif %}
+                <form method="post" action="/goals/{{ g.id }}/delete" onsubmit="return confirm('Удалить цель?')"><button class="btn btn-ghost btn-sm">Удалить</button></form>
+            </div>
+        </div>
+        {% endfor %}
+        <p class="lead" style="margin: 8px 0 0">Отложенное заполняет цели по очереди: сначала ближайшую по сроку.
+            {% if r.spare >= 1 %}Сверх целей отложено ещё {{ r.spare|round|money }}.{% endif %}</p>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+        <h2 style="margin-bottom: 10px">Новая цель</h2>
+        <form method="post" action="/goals" class="new-goal">
+            <label class="wide">На что<input type="text" name="name" required maxlength="128" placeholder="Отпуск в Японии"></label>
+            <label>Сумма, {{ currency_symbol }}<input type="text" name="target" inputmode="decimal" required placeholder="1500"></label>
+            <label>К какому месяцу<input type="month" name="deadline" min="{{ this_month }}"></label>
+            <label class="wide">Уже отложено на неё, {{ currency_symbol }}<input type="text" name="saved_before" inputmode="decimal" placeholder="0"></label>
+            <div class="row"><button type="submit" class="btn btn-primary">Добавить</button></div>
+        </form>
+    </section>
+
+    {% if r.history %}
+    <details class="panel">
+        <summary style="cursor: pointer"><b>Как считается</b> <span class="muted">· {{ plural(r.months_counted, 'месяц', 'месяца', 'месяцев') }}, отложено {{ r.pool|round|money }}</span></summary>
+        <div class="hist" style="margin-top: 10px">
+            <span class="h">Месяц</span><span class="h n">Доход</span><span class="h n">Траты</span><span class="h n">Отложено</span>
+            {% for h in r.history %}
+            <span>{{ h.key }}</span><span class="n">{{ h.income|round|money }}</span><span class="n">{{ h.spent|round|money }}</span>
+            <span class="n delta {{ 'down' if h.saved >= 0 else 'up' }}">{{ h.saved|round|money }}</span>
+            {% endfor %}
+        </div>
+        {% if r.done %}<p class="lead" style="margin: 10px 0 0">Закрытые цели забрали из копилки то, что на них ушло: {% for g in r.done %}{{ g.name }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+    </details>
+    {% endif %}
+</main>
+{% endblock %}

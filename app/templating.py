@@ -7,7 +7,7 @@ from markupsafe import Markup
 
 from app.categories import CATEGORY_STYLE, DEFAULT_CATEGORY
 from app.config import BASE_DIR, get_settings
-from app.stats import MONTHS_GENITIVE
+from app.stats import MONTHS_DATIVE, MONTHS_GENITIVE
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
@@ -96,6 +96,12 @@ def human_date(value: date | None) -> str:
     return short_date(value)
 
 
+def by_month(value: date) -> str:
+    """A deadline: ``к июлю``, or ``к июлю 2027`` when it isn't this year."""
+    text = f"к {MONTHS_DATIVE[value.month - 1]}"
+    return text if value.year == date.today().year else f"{text} {value.year}"
+
+
 def human_date_time(value: datetime) -> str:
     """A stored UTC timestamp in the configured timezone: ``Сегодня 14:05``."""
     local = value.replace(tzinfo=value.tzinfo or UTC).astimezone(ZoneInfo(get_settings().timezone))
@@ -175,6 +181,7 @@ templates.env.filters.update(
     short_date=short_date,
     human_date=human_date,
     human_date_time=human_date_time,
+    by_month=by_month,
     cat_emoji=cat_emoji,
     cat_icon=cat_icon,
     cat_color=cat_color,

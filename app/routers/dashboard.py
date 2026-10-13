@@ -3,7 +3,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import budgets, recurring
+from app import ask, budgets, recurring, review
 from app.auth import get_current_user
 from app.database import get_db
 from app.forecast import predict, upcoming
@@ -70,6 +70,8 @@ def dashboard(
     budget_alerts = budgets.report(db)["alerts"] if summary["is_current"] else []
     payment_reminders = recurring.reminders(recurring.detect(db)) if summary["is_current"] else []
 
+    saved_review = review.get(db, year, mon)
+
     months = monthly_totals(db, year, mon)
     ticks = nice_ticks(max(m["total"] for m in months))
     return templates.TemplateResponse(
@@ -90,5 +92,32 @@ def dashboard(
             "axis_max": ticks[-1] or 1,
             "items_by_category": items_by_category,
             "nav": month_nav(year, mon),
+            "review": saved_review,
+            "review_stale": saved_review is not None and review.is_stale(saved_review, summary["total"]),
+        },
+    )
+
+
+# Plain ``def``: the model call blocks, FastAPI runs it in a threadpool.
+@router.post("/dashboard/review", response_class=HTMLResponse)
+def month_review(
+    request: Request,
+    month: str | None = Query(default=None, description="YYYY-MM"),
+    db: Session = Depends(get_db),
+):
+    year, mon = parse_month(month)
+    result, error = review.get(db, year, mon), None
+    try:
+        result = review.generate(db, year, mon)
+    except ask.AskError as exc:
+        error = str(exc)
+    return templates.TemplateResponse(
+        request,
+        "_review.html",
+        {
+            "month": f"{year:04d}-{mon:02d}",
+            "review": result,
+            "review_stale": result is not None and review.is_stale(result, review.month_spent(db, year, mon)),
+            "review_error": error,
         },
     )

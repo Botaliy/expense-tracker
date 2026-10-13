@@ -113,25 +113,30 @@ class Answer:
     queries: list[str] = field(default_factory=list)
 
 
+def today_line(today: date) -> str:
+    return f"Сегодня {today.day} {MONTHS_GENITIVE[today.month - 1]} {today.year} ({today.isoformat()})."
+
+
 def ask(question: str, today: date | None = None) -> Answer:
+    today = today or date.today()
+    return run_agent(SYSTEM, f"{today_line(today)}\n\n{question.strip()}", usage.ASK)
+
+
+def run_agent(system: str, prompt: str, purpose: str, max_tokens: int = 16000) -> Answer:
+    """Let Claude query the database with ``run_sql`` until it has a text answer."""
     settings = get_settings()
     if not settings.anthropic_api_key:
         raise AskError("ANTHROPIC_API_KEY не настроен")
-    today = today or date.today()
     client = Anthropic(api_key=settings.anthropic_api_key)
-    messages: list[dict] = [{
-        "role": "user",
-        "content": f"Сегодня {today.day} {MONTHS_GENITIVE[today.month - 1]} {today.year} "
-        f"({today.isoformat()}).\n\n{question.strip()}",
-    }]
+    messages: list[dict] = [{"role": "user", "content": prompt}]
     queries: list[str] = []
 
     for _ in range(MAX_ROUNDS):
         try:
             response = client.messages.create(
                 model=settings.ask_model,
-                max_tokens=16000,
-                system=SYSTEM,
+                max_tokens=max_tokens,
+                system=system,
                 tools=[SQL_TOOL],
                 messages=messages,
                 # Schema and instructions are the same every time: cache them.
@@ -142,7 +147,7 @@ def ask(question: str, today: date | None = None) -> Answer:
             )
         except Exception as exc:  # network/auth/rate-limit errors from the SDK
             raise AskError(f"Не удалось связаться с Claude: {exc}") from exc
-        usage.record_call(usage.ASK, response)
+        usage.record_call(purpose, response)
 
         if response.stop_reason == "refusal":
             raise AskError("Claude отказался отвечать на этот вопрос")

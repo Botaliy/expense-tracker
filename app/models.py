@@ -174,3 +174,20 @@ class ShoppingItem(Base):
         DateTime, default=lambda: datetime.now(UTC)
     )
     done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class MonthReview(Base):
+    """Claude's write-up of one month, kept so opening the dashboard costs nothing. See app.review."""
+
+    __tablename__ = "month_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    month: Mapped[str] = mapped_column(String(7), unique=True)  # YYYY-MM
+    text: Mapped[str] = mapped_column(Text)
+    queries: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list of SQL
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(UTC)
+    )
+    # The month's spending when it was written: a different total now means
+    # receipts were added or changed since, and the review may be out of date.
+    spent: Mapped[float] = mapped_column(Float, default=0.0)

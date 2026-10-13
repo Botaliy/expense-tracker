@@ -1,0 +1,23 @@
+{# Claude's review of the month. Swapped in place by htmx after "Разобрать". #}
+<section class="panel review" id="review" aria-labelledby="review-title">
+    <div class="panel-head">
+        <h2 id="review-title">Разбор месяца</h2>
+        {% if review %}<span class="muted">Claude · {{ review.created_at|human_date_time }}</span>{% endif %}
+    </div>
+    {% if review_error %}<p class="error" style="margin: 0 0 12px">{{ review_error }}</p>{% endif %}
+    {% if review %}
+    <div class="review-text">{{ review.text|simple_markdown }}</div>
+    {% endif %}
+    {% if not review %}
+    <p class="lead">Claude посмотрит траты за месяц, сравнит с обычными и скажет, где ушло больше, чем стоило, и что с этим сделать.</p>
+    {% endif %}
+    <div class="review-foot">
+        <button type="button" class="btn {{ 'btn-primary' if not review else 'btn-secondary btn-sm' }}"
+                hx-post="/dashboard/review?month={{ month }}" hx-target="#review" hx-swap="outerHTML"
+                hx-indicator="#review" hx-disabled-elt="this">
+            {{ 'Обновить' if review else 'Разобрать месяц' }}
+        </button>
+        {% if review_stale %}<span class="muted">после разбора чеки менялись</span>{% endif %}
+        <span class="review-wait muted"><span class="spin"></span> Claude смотрит траты… 10–30 секунд</span>
+    </div>
+</section>

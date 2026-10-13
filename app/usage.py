@@ -24,6 +24,7 @@ CLASSIFY = "classify"
 LABEL = "label"
 STATEMENT = "statement"
 ASK = "ask"
+REVIEW = "review"
 
 PURPOSE_LABELS = {
     RECEIPT: "Распознавание чеков",
@@ -31,10 +32,12 @@ PURPOSE_LABELS = {
     LABEL: "Разметка товаров",
     STATEMENT: "Импорт выписок",
     ASK: "Вопросы о тратах",
+    REVIEW: "Разбор месяца",
 }
 # For the narrow "latest calls" table.
 PURPOSE_SHORT = {
     RECEIPT: "Чек", CLASSIFY: "Ручной ввод", LABEL: "Разметка", STATEMENT: "Выписка", ASK: "Вопрос",
+    REVIEW: "Разбор",
 }
 
 

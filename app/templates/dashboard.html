@@ -90,6 +90,18 @@
     .purchase .what span { color: var(--muted); }
     .purchase .amt { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 
+    /* ---------- Claude's review of the month ---------- */
+    .review-text { max-width: 68ch; }
+    .review-text p { margin: 0 0 8px; }
+    .review-text ul { margin: 0 0 12px; padding-left: 20px; }
+    .review-text li { margin-bottom: 4px; }
+    .review-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 4px; font-size: 13px; }
+    .review-wait { display: none; align-items: center; gap: 8px; }
+    .review.htmx-request .review-wait { display: inline-flex; }
+    .review.htmx-request .review-text { opacity: .4; }
+    .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: rot .8s linear infinite; }
+    @keyframes rot { to { transform: rotate(360deg); } }
+
 </style>
 {% endblock %}
 {% block content %}
@@ -169,6 +181,10 @@
         </a>
         {% endfor %}
     </section>
+    {% endif %}
+
+    {% if s.total or review %}
+    {% include "_review.html" %}
     {% endif %}
 
     {% if shopping is not none %}

@@ -118,32 +118,62 @@ def test_monthly_totals_and_ticks():
     assert [compact_number(t) for t in (0, 750, 2500, 20000)] == ["0", "750", "2,5\u00a0тыс", "20\u00a0тыс"]
 
 
-def test_forecast_projects_current_pace_against_three_month_average(logged_in_client):
-    import calendar
+def test_forecast_against_three_month_average(logged_in_client):
     from datetime import date
     from unittest.mock import patch
 
     from app.database import SessionLocal
     from app.stats import month_forecast
 
-    today = date(2026, 9, 10)
     _add(logged_in_client, "300", "Продукты", date(2026, 9, 3))
     for day in (date(2026, 6, 5), date(2026, 7, 5), date(2026, 8, 5)):
         _add(logged_in_client, "600", "Продукты", day)
 
     with patch("app.stats.date") as fake_date, SessionLocal() as db:
-        fake_date.today.return_value = today
+        fake_date.today.return_value = date(2026, 9, 10)
         fake_date.side_effect = lambda *a, **kw: date(*a, **kw)
         fc = month_forecast(db, 2026, 9, 300)
-        fake_date.today.return_value = date(2026, 9, 3)
-        early = month_forecast(db, 2026, 9, 300)
         other_month = month_forecast(db, 2026, 8, 600)
 
-    assert fc["projected"] == 300 / 10 * calendar.monthrange(2026, 9)[1]  # 900
+    # The usual 600 lands on the 5th: nothing usually follows, so 300 it stays.
+    assert fc["projected"] == 300
     assert fc["average"] == 600
     assert fc["months_averaged"] == 3
-    assert early is None  # too early in the month to extrapolate
     assert other_month is None  # past months have no forecast
+
+
+def test_projection_keeps_one_off_payments_and_follows_pace(client):
+    from datetime import date
+
+    from app.stats import category_projections
+    from tests.factories import add_expense, session
+
+    for mon in (7, 8, 9):
+        add_expense(date(2026, mon, 1), "Landlord", 900, "Жильё/коммуналка")
+        for day in range(2, 31, 4):  # ~8 café visits a month, 20 € each
+            add_expense(date(2026, mon, day), "Costa", 20, "Кафе/рестораны")
+    add_expense(date(2026, 10, 1), "Landlord", 900, "Жильё/коммуналка")
+    for day in (2, 4, 6, 8, 10, 12):  # twice the usual pace so far
+        add_expense(date(2026, 10, day), "Costa", 20, "Кафе/рестораны")
+
+    with session() as db:
+        p = category_projections(db, date(2026, 10, 13))
+
+    assert p["Жильё/коммуналка"] == 900  # not 900 / 13 × 31
+    # Usual: 60 by the 13th (2nd, 6th, 10th), 160 in all; this month 120 so far → pace 2.
+    assert p["Кафе/рестораны"] == 120 + (160 - 60) * 2
+
+
+def test_projection_without_history_is_a_straight_line(client):
+    from datetime import date
+
+    from app.stats import category_projections
+    from tests.factories import add_expense, session
+
+    add_expense(date(2026, 10, 2), "Lidl", 100, "Продукты")
+    with session() as db:
+        assert category_projections(db, date(2026, 10, 10)) == {"Продукты": 100 / 10 * 31}
+        assert category_projections(db, date(2026, 10, 3)) is None  # too early to tell
 
 
 def test_top_items_and_places(logged_in_client):

@@ -42,7 +42,7 @@
         </div>
         {% if r.alerts %}
         <p class="lead" style="margin:0; color: var(--danger)">
-            {% for b in r.alerts %}{{ b.category }}{{ ' — уже больше лимита' if b.status == 'over' else ' — при таком темпе выйдет за лимит' }}{{ '; ' if not loop.last }}{% endfor %}
+            {% for b in r.alerts %}{{ b.category }}{{ ' — уже больше лимита' if b.status == 'over' else ' — к концу месяца выйдет за лимит' }}{{ '; ' if not loop.last }}{% endfor %}
         </p>
         {% else %}
         <p class="lead" style="margin:0">Пока всё в рамках.</p>

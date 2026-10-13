@@ -177,7 +177,7 @@
             </div>
             <div class="fc-legend" aria-hidden="true">
                 <span><i class="spent"></i>потрачено</span>
-                <span><i class="rest"></i>ещё ≈ {{ ((fc.projected - s.total)|round)|money }} при таком темпе</span>
+                <span><i class="rest"></i>ещё ≈ {{ ((fc.projected - s.total)|round)|money }} до конца месяца</span>
                 {% if fc.average %}<span><i class="avg"></i>среднее</span>{% endif %}
             </div>
         </div>
@@ -193,7 +193,7 @@
                 <div class="t">{{ b.category|cat_icon }} {{ b.category }}</div>
                 <div class="m">
                     {% if b.status == 'over' %}лимит {{ b.limit|money }} уже превышен на {{ (-b.left)|money }}
-                    {% else %}{{ b.spent|money }} из {{ b.limit|money }}, при таком темпе ~{{ b.projected|round|int|money }} к концу месяца{% endif %}
+                    {% else %}{{ b.spent|money }} из {{ b.limit|money }}, к концу месяца будет ~{{ b.projected|round|int|money }}{% endif %}
                 </div>
             </div>
             <span class="pill {{ 'bad' if b.status == 'over' else '' }}">{{ (b.share * 100)|round|int }}%</span>

@@ -2,7 +2,9 @@
 
 "On pace" compares spending with the share of the month gone by: 40% of the
 limit spent on the 10th of a 30-day month is ahead of pace (10/30 = 33%).
-The projection is the same straight line as the dashboard's month forecast.
+The projection is the dashboard's month forecast for that category: spent so
+far plus what the rest of the month usually costs (see
+app.stats.category_projections).
 """
 
 import calendar
@@ -15,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.categories import CATEGORIES
 from app.models import Budget
-from app.stats import FORECAST_FROM_DAY, category_totals, month_bounds, shift_month
+from app.stats import category_projections, category_totals, month_bounds, shift_month
 
 # Months averaged for the suggested limit.
 HISTORY_MONTHS = 3
@@ -85,12 +87,11 @@ def report(db: Session, today: date | None = None) -> dict:
     history = dict(category_totals(db, history_start, start))
 
     budgets = limits(db)
+    projections = category_projections(db, today)
     lines = []
     for category in CATEGORIES:
         amount = spent.get(category, 0.0)
-        projected = (
-            amount / today.day * days_in_month if today.day >= FORECAST_FROM_DAY else None
-        )
+        projected = projections.get(category, amount) if projections is not None else None
         lines.append(BudgetLine(
             category=category,
             limit=budgets.get(category),

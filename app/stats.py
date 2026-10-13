@@ -170,19 +170,22 @@ FORECAST_FROM_DAY = 5
 
 
 def month_forecast(db: Session, year: int, mon: int, total: float) -> dict | None:
-    """End-of-month projection at the current pace, for the current month only.
+    """End-of-month projection (see category_projections), for the current month only.
 
     Compared with the average of the previous three months that have any
     spending, rather than just last month, which may have been unusual.
     """
     today = date.today()
-    if (year, mon) != (today.year, today.month) or today.day < FORECAST_FROM_DAY or total <= 0:
+    if (year, mon) != (today.year, today.month) or total <= 0:
+        return None
+    projections = category_projections(db, today)
+    if projections is None:
         return None
     days_in_month = calendar.monthrange(year, mon)[1]
     prev_year, prev_mon = shift_month(year, mon, -1)
     history = [m["total"] for m in monthly_totals(db, prev_year, prev_mon, 3) if m["total"] > 0]
     return {
-        "projected": total / today.day * days_in_month,
+        "projected": sum(projections.values()),
         "average": sum(history) / len(history) if history else None,
         "months_averaged": len(history),
         "last_day": days_in_month,
@@ -288,3 +291,54 @@ def usual_by_category(db: Session, year: int, mon: int, today: date | None = Non
 
 def above_usual(spent: float, usual: float) -> bool:
     return usual > 0 and spent > usual * ABOVE_USUAL_RATIO and spent - usual >= ABOVE_USUAL_MIN
+
+
+# ---------- where this month will end ----------
+
+# How far this month's pace can stretch or shrink the usual rest of the month:
+# one big purchase early on shouldn't double the forecast for weeks.
+PACE_MIN, PACE_MAX = 0.5, 2.0
+# Below this, a category's usual-so-far is too small to measure a pace against.
+PACE_MIN_USUAL = 10
+
+
+def category_projections(db: Session, today: date | None = None) -> dict[str, float] | None:
+    """End-of-month spending per category for the current month.
+
+    Spent so far, plus what the rest of the month usually costs, scaled by how
+    this month compares with the usual so far. Rent paid on the 1st then isn't
+    stretched over the month: its rest of the month is usually zero. A category
+    running at twice the usual is expected to keep that up.
+
+    Without earlier months to go by, a straight line from the pace so far.
+    None when it's too early in the month for either.
+    """
+    today = today or date.today()
+    year, mon = today.year, today.month
+    start, end = month_bounds(year, mon)
+    spent = dict(category_totals(db, start, end))
+    history = usual_months(db, year, mon)
+
+    if not history:
+        if today.day < FORECAST_FROM_DAY:
+            return None
+        days_in_month = calendar.monthrange(year, mon)[1]
+        return {cat: amount / today.day * days_in_month for cat, amount in spent.items()}
+
+    so_far: dict[str, float] = {}
+    whole: dict[str, float] = {}
+    for y, m in history:
+        for cat, amount in category_totals(db, *usual_bounds(y, m, year, mon, today)):
+            so_far[cat] = so_far.get(cat, 0.0) + amount / len(history)
+        for cat, amount in category_totals(db, *month_bounds(y, m)):
+            whole[cat] = whole.get(cat, 0.0) + amount / len(history)
+
+    projections = {}
+    for cat in set(spent) | set(whole):
+        amount, usual_so_far = spent.get(cat, 0.0), so_far.get(cat, 0.0)
+        rest = max(whole.get(cat, 0.0) - usual_so_far, 0.0)
+        pace = 1.0
+        if today.day >= FORECAST_FROM_DAY and usual_so_far >= PACE_MIN_USUAL:
+            pace = min(max(amount / usual_so_far, PACE_MIN), PACE_MAX)
+        projections[cat] = amount + rest * pace
+    return projections

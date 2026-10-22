@@ -47,6 +47,24 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # tg-assistant's Mini App — separate compose project (/root/tg-assistant)
+    # that joins this docker network as "tg-assistant". It checks Telegram's
+    # signature on every API request itself. Resolved at request time, like
+    # greek-cards, so nginx starts even when the bot is down.
+    location = /tg {
+        return 301 /tg/;
+    }
+    location /tg/ {
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $tg_upstream http://tg-assistant:8080;
+        rewrite ^/tg/(.*)$ /$1 break;
+        proxy_pass $tg_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     location / {
         proxy_pass http://app:8000;
         proxy_set_header Host $host;

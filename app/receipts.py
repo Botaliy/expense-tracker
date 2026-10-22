@@ -9,6 +9,7 @@ from app.ai_client import ReceiptExtractionError, extract_receipt_data
 from app.bank_import import absorb_bank_twin
 from app.categories import normalize_category
 from app.config import get_settings
+from app.images import release_memory, shrink
 from app.models import LineItem, Receipt, ReceiptStatus
 from app.products import known_products, known_stores, normalize_product
 from app.rules import apply_rules
@@ -75,8 +76,17 @@ def _total_adjustment(extracted: ExtractedReceipt) -> LineItem | None:
 
 
 def save_upload(filename: str, content: bytes) -> Path:
+    """Keep a shrunk JPEG, not the original: a few hundred KB instead of a few MB.
+
+    It is exactly what the model gets, so recognizing it again loses nothing.
+    """
     settings = get_settings()
-    suffix = Path(filename).suffix or ".jpg"
+    small = shrink(content)
+    release_memory()
+    if small is not None:
+        content, suffix = small, ".jpg"
+    else:
+        suffix = Path(filename).suffix or ".jpg"
     dest = settings.upload_path / f"{uuid.uuid4().hex}{suffix}"
     dest.write_bytes(content)
     return dest
@@ -187,6 +197,7 @@ def process_receipt_in_background(receipt_id: int) -> None:
         receipt = db.get(Receipt, receipt_id)
         if receipt is not None:
             process_receipt(db, receipt)
+    release_memory()
 
 
 def fail_interrupted_receipts(db: Session) -> None:

@@ -43,6 +43,42 @@ def test_upload_receipt_creates_processed_record(logged_in_client):
     assert "распознано по фото" in detail.text
 
 
+def test_upload_keeps_a_shrunk_copy_not_the_original(logged_in_client):
+    from PIL import Image
+
+    from app.config import get_settings
+    from app.database import SessionLocal
+    from app.images import MAX_IMAGE_EDGE
+    from app.models import Receipt
+
+    photo = io.BytesIO()
+    Image.new("RGB", (4032, 3024), "white").save(photo, format="PNG")
+    photo.seek(0)
+    with patch("app.receipts.extract_receipt_data", return_value=_fake_extraction()):
+        resp = logged_in_client.post(
+            "/receipts", files={"file": ("receipt.png", photo, "image/png")}, follow_redirects=False
+        )
+    with SessionLocal() as db:
+        receipt = db.get(Receipt, _receipt_id(resp))
+    stored = get_settings().upload_path / receipt.image_path
+    assert stored.suffix == ".jpg"
+    with Image.open(stored) as img:
+        assert img.format == "JPEG"
+        assert max(img.size) == MAX_IMAGE_EDGE
+
+
+def test_upload_that_is_not_an_image_is_kept_as_is(logged_in_client):
+    from app.config import get_settings
+
+    with patch("app.receipts.extract_receipt_data", return_value=_fake_extraction()):
+        logged_in_client.post(
+            "/receipts", files={"file": ("receipt.heic", io.BytesIO(b"odd"), "image/heic")}
+        )
+    [stored] = get_settings().upload_path.iterdir()
+    assert stored.suffix == ".heic"
+    assert stored.read_bytes() == b"odd"
+
+
 def test_printed_european_date_overrides_swapped_iso_date(logged_in_client):
     from datetime import date
 

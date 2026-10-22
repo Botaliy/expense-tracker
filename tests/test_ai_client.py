@@ -4,7 +4,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from app.ai_client import MAX_IMAGE_EDGE, _encode_image
+from app.ai_client import _encode_image
+from app.images import MAX_IMAGE_EDGE
 
 
 def test_large_photo_is_downscaled_to_jpeg(tmp_path: Path):

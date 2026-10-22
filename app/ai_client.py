@@ -1,11 +1,9 @@
 import base64
-import io
 import mimetypes
 from dataclasses import dataclass
 from pathlib import Path
 
 from anthropic import Anthropic
-from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.categories import (
     CATEGORIES,
@@ -15,6 +13,7 @@ from app.categories import (
 )
 from app import usage
 from app.config import get_settings
+from app.images import shrink
 from app.products import PRODUCT_GUIDANCE, normalize_product, stores_prompt, vocabulary_prompt
 from app.schemas import ExtractedReceipt
 
@@ -178,23 +177,13 @@ class ExpenseClassification:
     product: str | None
 
 
-# The model downscales anything larger anyway, and the API rejects images over
-# 5 MB — phone photos routinely exceed both, so shrink before sending.
-MAX_IMAGE_EDGE = 1568
-
-
 def _prepare_image(image_path: Path) -> tuple[str, bytes]:
     raw = image_path.read_bytes()
-    try:
-        with Image.open(io.BytesIO(raw)) as img:
-            img = ImageOps.exif_transpose(img)
-            img.thumbnail((MAX_IMAGE_EDGE, MAX_IMAGE_EDGE))
-            buf = io.BytesIO()
-            img.convert("RGB").save(buf, format="JPEG", quality=85)
-            return "image/jpeg", buf.getvalue()
-    except (UnidentifiedImageError, OSError):
+    small = shrink(raw)
+    if small is None:
         # Not something Pillow can read — send as-is and let the API decide.
         return mimetypes.guess_type(image_path.name)[0] or "image/jpeg", raw
+    return "image/jpeg", small
 
 
 def _encode_image(image_path: Path) -> tuple[str, str]:

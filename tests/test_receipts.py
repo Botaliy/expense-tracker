@@ -464,6 +464,18 @@ def test_delete_receipt_returns_to_its_month(logged_in_client):
     assert resp.headers["location"] == "/?month=2026-08"
 
 
+def test_delete_receipt_removes_its_photo(logged_in_client):
+    from app.config import get_settings
+
+    receipt_id = _upload(logged_in_client, _fake_extraction())
+    upload_path = get_settings().upload_path
+    assert len(list(upload_path.iterdir())) == 1
+
+    logged_in_client.post(f"/receipts/{receipt_id}/delete")
+
+    assert list(upload_path.iterdir()) == []
+
+
 def test_detail_page_shows_category_split(logged_in_client):
     receipt_id = _upload(logged_in_client, _fake_extraction())
     page = logged_in_client.get(f"/receipts/{receipt_id}").text

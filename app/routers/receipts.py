@@ -30,6 +30,7 @@ from app.products import known_products, normalize_product
 from app.receipts import (
     create_manual_expense,
     create_receipt,
+    delete_photo,
     process_receipt_in_background,
     save_upload,
 )
@@ -429,4 +430,5 @@ def delete_receipt(receipt_id: int, db: Session = Depends(get_db)):
     day = _receipt_day(receipt)
     db.delete(receipt)
     db.commit()
+    delete_photo(receipt)
     return RedirectResponse(url=f"/?month={day:%Y-%m}", status_code=303)

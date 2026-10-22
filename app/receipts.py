@@ -92,6 +92,12 @@ def save_upload(filename: str, content: bytes) -> Path:
     return dest
 
 
+def delete_photo(receipt: Receipt) -> None:
+    """Remove the photo of a deleted receipt: no other receipt shares it (see same_photo)."""
+    if receipt.image_path:
+        (get_settings().upload_path / receipt.image_path).unlink(missing_ok=True)
+
+
 def create_receipt(db: Session, image_path: Path, image_sha256: str | None = None) -> Receipt:
     # Stored relative to the upload directory (which is served at /uploads).
     receipt = Receipt(

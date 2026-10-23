@@ -45,6 +45,10 @@
         {{ entry('/usage', '💸', 'Расходы на Claude', api_usage.cost|usd ~ ' в этом месяце · ' ~ plural(api_usage.calls, 'запрос', 'запроса', 'запросов')) }}
     </section>
 
+    <section class="panel menu">
+        {{ entry('/greek/', '🇬🇷', 'Греческий', 'Карточки для изучения слов') }}
+    </section>
+
     <form method="post" action="/logout" style="display:flex; justify-content:center">
         <button type="submit" class="btn btn-ghost btn-sm">Выйти ({{ request.session.get('user') }})</button>
     </form>

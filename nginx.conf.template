@@ -78,6 +78,23 @@ server {
     }
 }
 
+# reminders (/root/reminders) — port 80, ACME + redirect. Its HTTPS block
+# (in the reminders repo, deploy/nginx-reminders.conf) goes in once the
+# certificate is issued: nginx won't start with a missing one.
+server {
+    listen 80;
+    server_name todo.expense-tracker.site;
+    server_tokens off;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
 # food-tracker (/root/food-tracker) — port 80, ACME + redirect
 server {
     listen 80;

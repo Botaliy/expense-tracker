@@ -78,9 +78,7 @@ server {
     }
 }
 
-# reminders (/root/reminders) — port 80, ACME + redirect. Its HTTPS block
-# (in the reminders repo, deploy/nginx-reminders.conf) goes in once the
-# certificate is issued: nginx won't start with a missing one.
+# reminders (/root/reminders) — port 80, ACME + redirect
 server {
     listen 80;
     server_name todo.expense-tracker.site;
@@ -92,6 +90,35 @@ server {
 
     location / {
         return 301 https://$host$request_uri;
+    }
+}
+
+# reminders (/root/reminders) — HTTPS
+server {
+    listen 443 ssl;
+    server_name todo.expense-tracker.site;
+    server_tokens off;
+
+    ssl_certificate     /etc/letsencrypt/live/todo.expense-tracker.site/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/todo.expense-tracker.site/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    # Requests are small JSON; the server itself caps bodies at 64 KB.
+    client_max_body_size 1M;
+
+    location / {
+        # Resolved at request time, so nginx still starts when this app is down.
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $reminders_upstream http://reminders:8080;
+        proxy_pass $reminders_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Adding a task waits for the AI: a few seconds.
+        proxy_read_timeout 60s;
     }
 }
 

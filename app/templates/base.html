@@ -46,6 +46,8 @@
 
             --font: "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
+        /* A quick second tap is a second tap, not a zoom (pinch still zooms). */
+        *, *::before, *::after { touch-action: manipulation; }
 
         @media (prefers-color-scheme: dark) {
             :root {

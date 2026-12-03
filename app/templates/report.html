@@ -1,0 +1,268 @@
+{% extends "base.html" %}
+{% block title %}Отчёт · {{ p.title }}{% endblock %}
+{% block head %}
+{% if public %}<meta name="robots" content="noindex, nofollow">{% endif %}
+<style>
+    .period { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; }
+    .period a, .period .off { font-size: 22px; text-decoration: none; color: var(--text); padding: 0 8px; }
+    .period .off { color: var(--line); }
+    .rp-eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 0; }
+    .rp-title { font-size: 26px; margin: 2px 0 0; letter-spacing: -.01em; }
+    .rp-lead { font-size: 17px; line-height: 1.5; margin: 14px 0 18px; }
+    .rp-lead b, .rp b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .rp-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .rp-card { background: var(--surface); border-radius: 22px; box-shadow: var(--shadow); padding: 16px 18px; min-width: 0; }
+    .rp-card .k { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+    .rp-card .big { display: block; font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin-top: 4px; white-space: nowrap; }
+    .rp-card .s { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .rp-card.hero { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #1c7ed6)); color: var(--accent-ink); }
+    .rp-card.hero .k, .rp-card.hero .s { color: inherit; opacity: .8; }
+
+    .rp-sec { margin-top: 26px; }
+    .rp-sec h2 { font-size: 19px; margin: 0 0 4px; }
+    .rp-note { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+
+    .rp-bars { display: flex; flex-direction: column; gap: 10px; }
+    .rp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; }
+    .rp-row .lab { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rp-row .val { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; white-space: nowrap; }
+    .rp-row .val small { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+    .rp-track { grid-column: 1 / -1; position: relative; height: 10px; border-radius: 99px; background: var(--surface-2); }
+    .rp-track .bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--c); min-width: 3px; }
+    .rp-track .prev { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 1px; background: var(--text); opacity: .55; }
+
+    .rp-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+    .rp-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 6px; vertical-align: -1px; }
+    .rp-trend { display: grid; grid-template-columns: repeat({{ r.trend|length or 1 }}, minmax(0, 1fr)); gap: 10px; align-items: end; height: 170px; }
+    .rp-trend .m { display: flex; gap: 4px; align-items: end; justify-content: center; height: 100%; }
+    .rp-trend .b { flex: 1; max-width: 38px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+    .rp-trend .b span { font-size: 11px; font-variant-numeric: tabular-nums; margin-bottom: 3px; white-space: nowrap; }
+    .rp-trend .b i { display: block; width: 100%; background: var(--c); border-radius: 6px 6px 2px 2px; min-height: 2px; }
+    .rp-trend-labels { display: grid; grid-template-columns: repeat({{ r.trend|length or 1 }}, minmax(0, 1fr)); gap: 10px; text-align: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .rp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .rp-two h3 { margin: 0 0 8px; font-size: 16px; }
+    .rp-list { margin: 0; padding-left: 1.1em; line-height: 1.5; }
+    .rp-list li { margin-bottom: 6px; }
+    .rp-good { color: var(--accent); }
+    .rp-warn { color: var(--danger); }
+
+    .rp-annual { display: flex; flex-direction: column; }
+    .rp-annual form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+    .rp-annual form:first-child { border-top: 0; }
+    .rp-annual .d { min-width: 0; }
+    .rp-annual .d b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .rp-annual .d small { color: var(--muted); }
+
+    .rp-share { display: flex; flex-direction: column; gap: 10px; }
+    .rp-link { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+    .rp-link input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; }
+    .rp-link + .rp-sub { font-size: 12px; color: var(--muted); margin-top: -4px; }
+    @media (max-width: 420px) { .rp-card .big { font-size: 24px; } .rp-title { font-size: 23px; } }
+</style>
+{% endblock %}
+{% block content %}
+<main class="sub-page rp">
+    {% if not public %}
+    <a class="back" href="/more">‹ Назад</a>
+    <div class="period">
+        <a href="/report?month={{ nav.prev }}" aria-label="Раньше">‹</a>
+        <div style="text-align:center">
+            <p class="rp-eyebrow">Отчёт за месяц</p>
+            <h1 class="rp-title">{{ p.title }}</h1>
+        </div>
+        {% if nav.next %}<a href="/report?month={{ nav.next }}" aria-label="Позже">›</a>{% else %}<span class="off" aria-hidden="true">›</span>{% endif %}
+    </div>
+    {% else %}
+    <p class="rp-eyebrow">Отчёт о тратах</p>
+    <h1 class="rp-title">{{ p.title }}</h1>
+    {% endif %}
+
+    {% if not r.total %}
+    <section class="panel"><div class="empty-state">{{ 'Этот месяц ещё не начался.' if r.days == 0 else 'За этот месяц трат нет.' }}</div></section>
+    {% else %}
+
+    <p class="rp-lead" id="summary">
+        {% if r.in_progress %}С начала месяца ушло{% else %}За месяц ушло{% endif %} <b>{{ r.total|round|money }}</b>{% if r.delta_pct is not none and r.delta_pct != 0 %} — на <b>{{ r.delta_pct|abs }}%</b> {{ 'меньше' if r.delta_pct < 0 else 'больше' }}, чем {{ 'за те же дни ' if r.in_progress }}в прошлом месяце{% endif %}.
+        {% if r.annual_total %}Из них <b>{{ r.annual_total|round|money }}</b> — годовые платежи ({{ r.annual|map(attribute='description')|join(', ')|lower }}), без них месяц стоил <b>{{ r.regular|round|money }}</b>.{% endif %}
+    </p>
+
+    <div class="rp-kpis" id="kpis">
+        <div class="rp-card hero">
+            <span class="k">Всего{{ ' на сегодня' if r.in_progress }}</span>
+            <span class="big">{{ r.total|round|money }}</span>
+            <div class="s">{{ r.prev_title }} — {{ r.prev_total|round|money }}</div>
+        </div>
+        <div class="rp-card">
+            <span class="k">Без годовых платежей</span>
+            <span class="big">{{ r.regular|round|money }}</span>
+            <div class="s">{% if r.annual_total %}годовые — {{ r.annual_total|round|money }}{% else %}годовых платежей не было{% endif %}</div>
+        </div>
+        <div class="rp-card">
+            <span class="k">Постоянное</span>
+            <span class="big">{{ r.fixed|round|money }}</span>
+            <div class="s">жильё, коммуналка и связь</div>
+        </div>
+        <div class="rp-card">
+            <span class="k">Всё остальное</span>
+            <span class="big">{{ r.everyday|round|money }}</span>
+            <div class="s">еда, кафе, покупки, машина</div>
+        </div>
+    </div>
+
+    <section class="rp-sec" id="categories">
+        <h2>На что ушло</h2>
+        <p class="rp-note">Полоска — этот месяц, черта — {{ r.prev_title|lower }}.{% if r.annual_total %} Годовые платежи входят в свои категории.{% endif %}</p>
+        <div class="panel rp-bars">
+            {% for c in r.categories %}
+            <div class="rp-row" style="--c: {{ c.category|cat_color }}">
+                <span class="lab">{{ c.category|cat_icon }} {{ c.category }}</span>
+                <span class="val">{{ c.amount|round|money }}<small>было {{ c.prev|round|money }}</small></span>
+                <div class="rp-track" aria-hidden="true">
+                    <span class="bar" style="width: {{ (c.amount / r.bar_max * 100)|round(2) }}%"></span>
+                    {% if c.prev > 0 %}<span class="prev" style="left: calc({{ (c.prev / r.bar_max * 100)|round(2) }}% - 1px)"></span>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if r.growing %}
+    <section class="rp-sec" id="growing">
+        <h2>Что растёт</h2>
+        {% for g in r.growing %}
+        <p class="rp-note" style="font-size:15px; color:inherit">{{ g.category }}: <b>{{ g.prev|round|money }}</b> → <b>{{ g.amount|round|money }}</b>, на {{ g.delta|round|money }} больше, чем месяцем раньше.</p>
+        {% endfor %}
+        <div class="panel">
+            <div class="rp-legend">
+                {% for g in r.growing %}<span style="--c: {{ g.category|cat_color }}"><i></i>{{ g.category }}</span>{% endfor %}
+            </div>
+            <div class="rp-trend" role="img" aria-label="{{ r.growing|map(attribute='category')|join(' и ') }} по месяцам">
+                {% for t in r.trend %}
+                <div class="m">
+                    {% for v in t['values'] %}
+                    {% set g = r.growing[loop.index0] %}
+                    <div class="b" style="--c: {{ g.category|cat_color }}">
+                        <span>{{ v|round|int }}</span>
+                        <i style="height: {{ (v / r.trend_max * 82)|round(2) if r.trend_max else 0 }}%"></i>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="rp-trend-labels">{% for t in r.trend %}<span>{{ t.short }}</span>{% endfor %}</div>
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="rp-sec rp-two" id="verdict">
+        <div class="panel">
+            <h3 class="rp-good">Что хорошо</h3>
+            {% if r.good %}
+            <ul class="rp-list">
+                {% for g in r.good %}
+                <li>{{ g.category }}{% if g.amount < 1 %} — ничего (было {{ g.prev|round|money }}){% else %} — {{ g.amount|round|money }} вместо {{ g.prev|round|money }}{% endif %}.</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="rp-note">Ни одна категория заметно не уменьшилась.</p>
+            {% endif %}
+        </div>
+        <div class="panel">
+            <h3 class="rp-warn">Где можно сэкономить</h3>
+            {% if r.growing or r.habits or r.annual_total %}
+            <ul class="rp-list">
+                {% for g in r.growing %}
+                <li>{{ g.category }}: вернуться к {{ g.prev|round|money }} — это <b>+{{ g.delta|round|money }}</b> в месяц.</li>
+                {% endfor %}
+                {% for h in r.habits %}
+                <li>{{ h.product }}: {{ plural(h.times, 'раз', 'раза', 'раз') }} на {{ h.amount|round|money }} — это <b>{{ (h.amount * 12)|round|money }}</b> в год.</li>
+                {% endfor %}
+                {% if r.annual_total %}
+                <li>Годовые платежи лучше откладывать заранее, по <b>{{ r.annual_per_month|round|money }}</b> в месяц.</li>
+                {% endif %}
+            </ul>
+            {% else %}
+            <p class="rp-note">Заметных утечек не видно.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    {% if r.goal %}
+    <section class="rp-sec" id="goal">
+        <h2>Цели</h2>
+        <div class="panel">
+            <p style="margin:0; line-height:1.55">
+                {{ 'Цель' if r.goal.names|length == 1 else 'Цели' }} «{{ r.goal.names|join('», «') }}»: чтобы успеть, сейчас нужно откладывать <b>{{ r.goal.need|round|money }}</b> в месяц.
+                При доходе <b>{{ r.goal.income|round|money }}</b> на жизнь остаётся <b>{{ r.goal.allowance|round|money }}</b>.
+                {% if r.annual_total %}Без годовых платежей{% else %}В этом месяце{% endif %} ушло <b>{{ r.regular|round|money }}</b> —
+                {% if r.goal.over <= 0 %}<span class="rp-good">уложились{% if r.goal.over < -1 %}, запас {{ (-r.goal.over)|round|money }}{% endif %}</span>.{% else %}<span class="rp-warn">на {{ r.goal.over|round|money }} больше</span>.{% endif %}
+            </p>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if not public %}
+    <section class="rp-sec" id="annual">
+        <h2>Годовые платежи</h2>
+        <p class="rp-note">Отметь, что платится раз в год (страховка, налог, годовая подписка): такие траты останутся в сумме, но не будут портить сравнение месяцев. Пометка ставится на товар, так что в следующий раз он узнается сам.</p>
+        <div class="panel rp-annual">
+            {% for it in r.candidates %}
+            {% set on = it.product in r.marked %}
+            <form method="post" action="/report/annual">
+                <input type="hidden" name="month" value="{{ p.key }}">
+                <input type="hidden" name="product" value="{{ it.product }}">
+                <input type="hidden" name="annual" value="{{ 'false' if on else 'true' }}">
+                <span class="d"><b>{{ it.description }}</b><small>{{ it.product }} · {{ it.category }}{% if it.store %} · {{ it.store }}{% endif %}</small></span>
+                <span class="money">{{ it.amount|money }}</span>
+                <button type="submit" class="btn btn-sm {{ 'btn-primary' if on else 'btn-ghost' }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ '✓ годовой' if on else 'годовой?' }}</button>
+            </form>
+            {% else %}
+            <p class="rp-note" style="margin:0">Нет покупок с распознанным товаром.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="rp-sec" id="share">
+        <h2>Поделиться</h2>
+        <p class="rp-note">Ссылка откроет только этот отчёт, без входа и без кнопок. Действует {{ share_days }} дней, отозвать можно в любой момент.</p>
+        <div class="panel rp-share">
+            {% for link in links %}
+            <div class="rp-link">
+                <input type="text" readonly data-path="/r/{{ link.token }}" value="/r/{{ link.token }}" aria-label="Ссылка на отчёт">
+                <button type="button" class="btn btn-sm btn-primary" data-share>Отправить</button>
+                <form method="post" action="/report/share/{{ link.id }}/delete">
+                    <input type="hidden" name="month" value="{{ p.key }}">
+                    <button type="submit" class="btn btn-sm btn-ghost">Отозвать</button>
+                </form>
+            </div>
+            <div class="rp-sub">до {{ link.expires_at|short_date }}</div>
+            {% endfor %}
+            <form method="post" action="/report/share">
+                <input type="hidden" name="month" value="{{ p.key }}">
+                <button type="submit" class="btn {{ 'btn-ghost' if links else 'btn-primary' }}">{{ 'Ещё одна ссылка' if links else 'Создать ссылку' }}</button>
+            </form>
+        </div>
+    </section>
+    <script>
+        document.querySelectorAll('.rp-link input[data-path]').forEach(function (input) {
+            input.value = location.origin + input.dataset.path;
+            input.addEventListener('focus', function () { input.select(); });
+        });
+        document.querySelectorAll('.rp-link [data-share]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var url = btn.parentElement.querySelector('input').value;
+                var title = 'Траты · {{ p.title }}';
+                if (navigator.share) {
+                    navigator.share({ title: title, url: url }).catch(function () {});
+                } else if (navigator.clipboard) {
+                    navigator.clipboard.writeText(url).then(function () { btn.textContent = 'Скопировано'; });
+                }
+            });
+        });
+    </script>
+    {% endif %}
+    {% endif %}
+</main>
+{% endblock %}

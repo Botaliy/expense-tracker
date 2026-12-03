@@ -224,6 +224,18 @@ class Goal(Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class ShareLink(Base):
+    """A month's report opened read-only, without logging in. See app.report."""
+
+    __tablename__ = "share_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    month: Mapped[str] = mapped_column(String(7))  # YYYY-MM
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Challenge(Base):
     """A few days without (or with little) spending on one thing. See app.challenges."""
 

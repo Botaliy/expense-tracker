@@ -24,6 +24,7 @@ from app.routers import (
     recap,
     receipts,
     recurring,
+    report,
     search,
     shopping,
     usage,
@@ -86,6 +87,8 @@ app.include_router(budgets.router)
 app.include_router(goals.router)
 app.include_router(challenges.router)
 app.include_router(recap.router)
+app.include_router(report.router)
+app.include_router(report.public_router)
 app.include_router(whatif.router)
 app.include_router(prices.router)
 app.include_router(recurring.router)

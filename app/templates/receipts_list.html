@@ -15,13 +15,20 @@
     .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
     .legend b { color: var(--text); font-weight: 600; }
 
-    .actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    .actions { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; }
     .actions .btn { min-height: 56px; font-size: 16px; border-radius: 16px; padding: 0 18px; border: 0; }
-    .actions .btn-secondary { box-shadow: var(--shadow); }
+    .actions .btn-secondary { box-shadow: var(--shadow); padding: 0 16px; }
     .actions svg { width: 22px; height: 22px; flex: none; }
     .actions .btn[aria-busy="true"] { opacity: .7; pointer-events: none; }
     /* The upload button is a <label> for the hidden file input: undo label styling. */
     .actions label.btn { width: 100%; margin: 0; text-transform: none; letter-spacing: 0; color: var(--accent-ink); font-weight: 600; }
+    .actions label.btn-primary { white-space: nowrap; padding: 0 14px; }
+    .actions label.btn-secondary { color: var(--text); }
+    /* Narrow phones: the camera takes the whole row, the gallery and "+" share the next one. */
+    @media (max-width: 369px) {
+        .actions { grid-template-columns: 1fr 1fr; }
+        .actions #upload-btn { grid-column: 1 / -1; }
+    }
 
     .feed { display: flex; flex-direction: column; gap: 18px; }
     .day-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 6px 8px; font-size: 13px; }
@@ -157,12 +164,17 @@
     </section>
 
     <div class="actions">
-        <form method="post" action="/receipts" enctype="multipart/form-data" id="upload-form">
-            {# No `capture` attribute: phones then offer both the camera and the gallery. #}
-            <input type="file" id="receipt-file" name="file" accept="image/*" multiple required hidden>
+        <form method="post" action="/receipts" enctype="multipart/form-data" id="upload-form" style="display: contents">
+            {# `capture` opens the back camera at once; such a picker takes one photo and no gallery,
+               so the gallery (screenshots, several photos) is a button of its own. #}
+            <input type="file" id="receipt-file" name="file" accept="image/*" capture="environment" hidden>
+            <input type="file" id="receipt-gallery" name="file" accept="image/*" multiple hidden>
             <label for="receipt-file" class="btn btn-primary" id="upload-btn" role="button" tabindex="0">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
                 <span>Сфотографировать чек</span>
+            </label>
+            <label for="receipt-gallery" class="btn btn-secondary" id="gallery-btn" role="button" tabindex="0" aria-label="Загрузить фото чека из галереи" title="Из галереи">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>
             </label>
         </form>
         <button type="button" class="btn btn-secondary" id="manual-open" aria-label="Добавить трату вручную" title="Добавить вручную">
@@ -271,23 +283,33 @@
 <script>
 (function () {
     // ----- receipt upload: picking a photo submits right away -----
-    var fileInput = document.getElementById('receipt-file');
+    var cameraInput = document.getElementById('receipt-file');
+    var galleryInput = document.getElementById('receipt-gallery');
     var uploadBtn = document.getElementById('upload-btn');
-    uploadBtn.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+    var galleryBtn = document.getElementById('gallery-btn');
+    [[uploadBtn, cameraInput], [galleryBtn, galleryInput]].forEach(function (pair) {
+        pair[0].addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pair[1].click(); }
+        });
     });
-    fileInput.addEventListener('change', function () {
-        if (!fileInput.files.length) return;
+    function upload(input, other) {
+        if (!input.files.length) return;
+        other.disabled = true; // only the picked photos go: the other picker would send an empty file
         uploadBtn.setAttribute('aria-busy', 'true');
-        var n = fileInput.files.length;
+        galleryBtn.setAttribute('aria-busy', 'true');
+        var n = input.files.length;
         uploadBtn.querySelector('span').textContent = n > 1 ? 'Загружаю фото: ' + n + '…' : 'Загружаю…';
         document.getElementById('upload-form').requestSubmit();
-    });
+        other.disabled = false; // the form's data is taken during the submit above
+    }
+    cameraInput.addEventListener('change', function () { upload(cameraInput, galleryInput); });
+    galleryInput.addEventListener('change', function () { upload(galleryInput, cameraInput); });
     window.addEventListener('pageshow', function (e) {
         if (!e.persisted) return;
         uploadBtn.removeAttribute('aria-busy');
+        galleryBtn.removeAttribute('aria-busy');
         uploadBtn.querySelector('span').textContent = 'Сфотографировать чек';
-        fileInput.value = '';
+        [cameraInput, galleryInput].forEach(function (input) { input.value = ''; input.disabled = false; });
     });
 
     // ----- manual entry sheet -----

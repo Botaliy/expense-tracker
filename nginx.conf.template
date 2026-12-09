@@ -18,8 +18,18 @@ server {
 
 server {
     listen 443 ssl;
+    http2 on;
     server_name ${DOMAIN};
     server_tokens off;
+
+    # Pages, scripts and styles go out compressed, and HTTP/2 carries the
+    # requests over one connection instead of one each.
+    gzip on;
+    gzip_types text/css application/javascript text/javascript application/json application/manifest+json image/svg+xml;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_proxied any;
+    gzip_vary on;
 
     ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
@@ -63,6 +73,14 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The bundled script and fonts never change under the same name (the
+    # version is in it): the phone keeps them instead of asking every page.
+    location ~ ^/static/(vendor|fonts)/ {
+        proxy_pass http://app:8000;
+        proxy_set_header Host $host;
+        add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
     location / {

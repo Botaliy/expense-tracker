@@ -1,3 +1,4 @@
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -20,6 +21,7 @@ from app.routers import (
     forecast,
     goals,
     more,
+    perf,
     prices,
     recap,
     receipts,
@@ -44,6 +46,15 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Expense Tracker", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=settings.secret_key)
+
+
+# How long the app took, for the browser's timing report (base.html, /perf).
+@app.middleware("http")
+async def server_timing(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    response.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - start) * 1000:.1f}"
+    return response
 
 
 # Pages are never reused from the browser's cache: going back to the feed
@@ -82,6 +93,7 @@ app.include_router(search.router)
 app.include_router(usage.router)
 app.include_router(forecast.router)
 app.include_router(more.router)
+app.include_router(perf.router)
 app.include_router(bank.router)
 app.include_router(budgets.router)
 app.include_router(goals.router)

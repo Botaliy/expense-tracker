@@ -15,6 +15,12 @@ services:
       - ./uploads:/app/uploads
     expose:
       - "8000"
+    # Not just "app": other projects join this network (reminders' service is
+    # also "app"), and nginx would then share requests between both.
+    networks:
+      default:
+        aliases:
+          - expense-tracker-app
     # The VPS has 1 GB and no swap, shared with tg-assistant and greek-cards.
     # ~100 MB idle, +40 MB while a photo is being shrunk.
     mem_limit: 300m

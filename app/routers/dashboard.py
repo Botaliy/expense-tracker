@@ -1,9 +1,11 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import ask, budgets, challenges, goals, recurring, review
+from app import ask, budgets, challenges, goals, page_cache, recurring, review
 from app.auth import get_current_user
 from app.database import get_db
 from app.forecast import predict, upcoming
@@ -34,6 +36,18 @@ def dashboard(
     db: Session = Depends(get_db),
 ):
     year, mon = parse_month(month)
+    # Built once until something is written: see app.page_cache.
+    key = ("dashboard", id(db.get_bind()), year, mon, date.today())
+    cached = page_cache.get(key)
+    if cached is not None:
+        return HTMLResponse(cached)
+    data_version = page_cache.version()
+    response = _render(request, db, year, mon)
+    page_cache.put(key, data_version, response.body)
+    return response
+
+
+def _render(request: Request, db: Session, year: int, mon: int) -> HTMLResponse:
     start, end = month_bounds(year, mon)
     summary = month_summary(db, year, mon)
 

@@ -4,7 +4,7 @@ import calendar
 import math
 from datetime import date, timedelta
 
-from sqlalchemy import Date, func, select
+from sqlalchemy import Date, event, func, select
 from sqlalchemy.orm import Session
 
 from app.models import LineItem, Receipt
@@ -69,7 +69,40 @@ def month_bounds(year: int, mon: int) -> tuple[date, date]:
     return date(year, mon, 1), date(next_year, next_mon, 1)
 
 
+# ---------- per-session memo ----------
+# One dashboard asks for the same totals many times over (the month, the
+# forecast, budgets, goals and the "usual" each go through the same months).
+# Within a session they're computed once; any write in it starts afresh.
+
+_MEMO = "stats_memo"
+
+
+def _memo(db: Session, key: tuple, compute):
+    cache = db.info.setdefault(_MEMO, {})
+    if key not in cache:
+        cache[key] = compute()
+    return cache[key]
+
+
+def _forget(session: Session, *_args) -> None:
+    session.info.pop(_MEMO, None)
+
+
+for _name in ("after_flush", "after_commit", "after_rollback"):
+    event.listen(Session, _name, _forget)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _forget_on_write(state) -> None:
+    if not state.is_select:
+        _forget(state.session)
+
+
 def category_totals(db: Session, start: date, end: date) -> list[tuple[str, float]]:
+    return list(_memo(db, ("category_totals", start, end), lambda: _category_totals(db, start, end)))
+
+
+def _category_totals(db: Session, start: date, end: date) -> list[tuple[str, float]]:
     return [
         (category, amount)
         for category, amount in db.execute(
@@ -121,6 +154,11 @@ def month_summary(db: Session, year: int, mon: int) -> dict:
 
 def monthly_totals(db: Session, year: int, mon: int, count: int = 6) -> list[dict]:
     """Totals for ``count`` months ending with (year, mon), oldest first."""
+    months = _memo(db, ("monthly_totals", year, mon, count), lambda: _monthly_totals(db, year, mon, count))
+    return [dict(m) for m in months]
+
+
+def _monthly_totals(db: Session, year: int, mon: int, count: int) -> list[dict]:
     first_year, first_mon = shift_month(year, mon, -(count - 1))
     start, _ = month_bounds(first_year, first_mon)
     _, end = month_bounds(year, mon)

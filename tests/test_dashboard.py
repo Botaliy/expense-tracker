@@ -209,3 +209,33 @@ def test_top_items_and_places(logged_in_client):
     assert "Самые крупные покупки" in page
     assert "Где тратил больше всего" in page
     assert "2 чека" in page
+
+
+def test_dashboard_kept_until_something_is_written(logged_in_client):
+    from datetime import date
+
+    from app import page_cache
+
+    month = date.today().strftime("%Y-%m")
+    first = logged_in_client.get("/dashboard", params={"month": month})
+    with patch("app.routers.dashboard._render") as render:
+        again = logged_in_client.get("/dashboard", params={"month": month})
+    render.assert_not_called()
+    assert again.text == first.text
+
+    version = page_cache.version()
+    logged_in_client.post(
+        "/expenses",
+        data={"description": "После кэша", "amount": "12", "category": "Прочее"},
+    )
+    assert page_cache.version() > version
+    assert "После кэша" in logged_in_client.get("/dashboard", params={"month": month}).text
+
+
+def test_page_built_during_a_write_is_not_kept():
+    from app import page_cache
+
+    before = page_cache.version()
+    page_cache._bump()
+    page_cache.put("key", before, b"old")
+    assert page_cache.get("key") is None

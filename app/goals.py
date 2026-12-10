@@ -136,9 +136,15 @@ def report(db: Session, today: date | None = None) -> dict:
     if all_goals and income_rows:
         start = min(g.start_month for g in all_goals)
         y, m = int(start[:4]), int(start[5:])
+        # Every finished month since then, in one query.
+        finished = months_between(start, this_month)
+        spent_by_month = {
+            mt["key"]: mt["total"]
+            for mt in monthly_totals(db, *shift_month(today.year, today.month, -1), finished)
+        } if finished > 0 else {}
         while month_key(y, m) < this_month:
             key = month_key(y, m)
-            spent = sum(amount for _, amount in category_totals(db, *month_bounds(y, m)))
+            spent = spent_by_month.get(key, 0.0)
             income = income_for(income_rows, key) or 0.0
             saved += income - spent
             months_counted += 1

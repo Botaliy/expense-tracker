@@ -152,6 +152,17 @@ def delete(db: Session, challenge_id: int) -> None:
         db.commit()
 
 
+def current_progress(db: Session, today: date | None = None) -> list[Progress]:
+    """Progress of challenges not over yet, as all_progress()["current"], without the finished ones."""
+    today = today or date.today()
+    rows = db.scalars(
+        select(Challenge)
+        .where(Challenge.end >= today)
+        .order_by(Challenge.start.desc(), Challenge.id.desc())
+    ).all()
+    return [progress(db, c, today) for c in rows]
+
+
 def all_progress(db: Session, today: date | None = None) -> dict:
     today = today or date.today()
     rows = db.scalars(select(Challenge).order_by(Challenge.start.desc(), Challenge.id.desc())).all()

@@ -70,7 +70,7 @@ def dashboard(
     shopping = upcoming(predict(db)) if summary["is_current"] else None
     budget_alerts = budgets.report(db)["alerts"] if summary["is_current"] else []
     goal_report = goals.report(db) if summary["is_current"] else None
-    current_challenges = challenges.all_progress(db)["current"] if summary["is_current"] else []
+    current_challenges = challenges.current_progress(db) if summary["is_current"] else []
     payment_reminders = recurring.reminders(recurring.detect(db)) if summary["is_current"] else []
 
     usual = usual_by_category(db, year, mon)

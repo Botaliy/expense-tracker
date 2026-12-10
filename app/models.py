@@ -8,10 +8,12 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -52,12 +54,18 @@ class Receipt(Base):
         back_populates="receipt", cascade="all, delete-orphan"
     )
 
+    # Every period filter goes through app.stats.effective_date; the expression
+    # here must stay the same for SQLite to use the index.
+    __table_args__ = (
+        Index("ix_receipts_effective_date", func.coalesce(purchase_date, func.date(uploaded_at))),
+    )
+
 
 class LineItem(Base):
     __tablename__ = "line_items"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    receipt_id: Mapped[int] = mapped_column(ForeignKey("receipts.id"))
+    receipt_id: Mapped[int] = mapped_column(ForeignKey("receipts.id"), index=True)
     description: Mapped[str] = mapped_column(String(255))
     amount: Mapped[float] = mapped_column(Float)
     quantity: Mapped[float | None] = mapped_column(Float, nullable=True)

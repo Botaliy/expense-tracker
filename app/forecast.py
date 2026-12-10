@@ -140,7 +140,13 @@ def predict(db: Session, today: date | None = None) -> list[Prediction]:
     rows = db.execute(
         select(LineItem.product, LineItem.category, effective_date)
         .join(LineItem.receipt)
-        .where(LineItem.product.is_not(None), LineItem.amount > 0, effective_date <= today)
+        .where(
+            LineItem.product.is_not(None),
+            LineItem.amount > 0,
+            # predict_product looks no further back than this anyway.
+            effective_date >= today - timedelta(days=LOOKBACK_DAYS),
+            effective_date <= today,
+        )
     ).all()
 
     days: dict[str, list[date]] = {}

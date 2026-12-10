@@ -1,6 +1,7 @@
+import sqlite3
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
@@ -12,6 +13,18 @@ engine = create_engine(
     connect_args={"check_same_thread": False},
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+
+@event.listens_for(Engine, "connect")
+def _sqlite_pragmas(dbapi_connection, _record) -> None:
+    """WAL lets pages read while a receipt is being saved; NORMAL is safe with WAL."""
+    if not isinstance(dbapi_connection, sqlite3.Connection):
+        return
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA synchronous=NORMAL")
+    cursor.execute("PRAGMA busy_timeout=5000")
+    cursor.close()
 
 
 class Base(DeclarativeBase):
@@ -35,6 +48,7 @@ def init_db() -> None:
     new_exclusions = not inspect(engine).has_table(models.ForecastExclusion.__tablename__)
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
+    _add_missing_indexes()
     if new_exclusions:
         with Session(engine) as db:
             seed_default_exclusions(db)
@@ -63,3 +77,15 @@ def _add_missing_columns() -> None:
                 for index in table.indexes:
                     if column.name in index.columns:
                         index.create(conn, checkfirst=True)
+
+
+def _add_missing_indexes() -> None:
+    """``create_all`` builds indexes only with a new table; add ones declared later."""
+    with engine.begin() as conn:
+        # Not checkfirst: SQLAlchemy's SQLite inspector doesn't see expression indexes.
+        existing = set(conn.scalars(text("SELECT name FROM sqlite_master WHERE type = 'index'")))
+        for table in Base.metadata.sorted_tables:
+            for index in table.indexes:
+                if index.name not in existing:
+                    index.create(conn)
+        conn.execute(text("PRAGMA optimize"))

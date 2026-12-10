@@ -27,8 +27,7 @@ function takePrefetched(url) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') {
-    // A page's timing report (base.html) writes nothing.
-    if (new URL(request.url).pathname !== '/perf') prefetched.clear();
+    prefetched.clear();
     return;
   }
   if (request.headers.get('X-Prefetch')) {

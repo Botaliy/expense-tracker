@@ -461,56 +461,5 @@
         if (e.persisted) location.reload();
     });
 </script>
-{% if logged_in %}
-<script>
-    // How long this page took on the device, from the tap on its link to the
-    // first paint, reported to /perf (only logged there). Times are in ms from
-    // the start of the navigation; "tap" and "click" are how long before it the
-    // finger touched and lifted.
-    (function () {
-        function remember(key) {
-            return function (e) {
-                var link = e.target.closest && e.target.closest('a[href]');
-                if (!link) return;
-                try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), href: link.href.split('#')[0] })); } catch (x) {}
-            };
-        }
-        document.addEventListener('touchstart', remember('perfTap'), { passive: true, capture: true });
-        document.addEventListener('click', remember('perfClick'), true);
-        function before(key) {
-            try {
-                var mark = JSON.parse(sessionStorage.getItem(key) || 'null');
-                sessionStorage.removeItem(key);
-                if (mark && mark.href === location.href.split('#')[0] && performance.timeOrigin - mark.at < 10000) return Math.round(performance.timeOrigin - mark.at);
-            } catch (x) {}
-            return null;
-        }
-        window.addEventListener('load', function () {
-            setTimeout(function () {
-                var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-                if (!nav || !navigator.sendBeacon) return;
-                var fcp = performance.getEntriesByName('first-contentful-paint')[0];
-                var r = Math.round;
-                navigator.sendBeacon('/perf', new Blob([JSON.stringify({
-                    page: location.pathname + location.search,
-                    type: nav.type,
-                    tap: before('perfTap'),
-                    click: before('perfClick'),
-                    sw: r(nav.workerStart),
-                    req: r(nav.requestStart),
-                    ttfb: r(nav.responseStart),
-                    resp: r(nav.responseEnd),
-                    dom: r(nav.domInteractive),
-                    dcl: r(nav.domContentLoadedEventEnd),
-                    load: r(nav.loadEventEnd || performance.now()),
-                    fcp: fcp ? r(fcp.startTime) : null,
-                    server: (nav.serverTiming || []).map(function (t) { return t.name + '=' + r(t.duration); }).join(','),
-                    standalone: navigator.standalone === true
-                })], { type: 'application/json' }));
-            }, 0);
-        });
-    })();
-</script>
-{% endif %}
 </body>
 </html>

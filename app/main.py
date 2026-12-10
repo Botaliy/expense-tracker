@@ -21,7 +21,6 @@ from app.routers import (
     forecast,
     goals,
     more,
-    perf,
     prices,
     recap,
     receipts,
@@ -48,7 +47,7 @@ app = FastAPI(title="Expense Tracker", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=settings.secret_key)
 
 
-# How long the app took, for the browser's timing report (base.html, /perf).
+# How long the app took to answer: shows in the browser's dev tools.
 @app.middleware("http")
 async def server_timing(request: Request, call_next):
     start = time.perf_counter()
@@ -93,7 +92,6 @@ app.include_router(search.router)
 app.include_router(usage.router)
 app.include_router(forecast.router)
 app.include_router(more.router)
-app.include_router(perf.router)
 app.include_router(bank.router)
 app.include_router(budgets.router)
 app.include_router(goals.router)

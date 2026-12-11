@@ -31,6 +31,7 @@ CATEGORY = "category"
 # Seeded once, when the exclusions table is first created; editable after that.
 DEFAULT_EXCLUDED_CATEGORIES = [
     "Кафе/рестораны",
+    "Повар",
     "Транспорт",
     "Авто",
     "Жильё/коммуналка",

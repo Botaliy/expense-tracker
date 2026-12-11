@@ -1,6 +1,7 @@
 CATEGORIES: list[str] = [
     "Продукты",
     "Кафе/рестораны",
+    "Повар",
     "Транспорт",
     "Авто",
     "Жильё/коммуналка",
@@ -22,6 +23,7 @@ DEFAULT_CATEGORY = "Прочее"
 CATEGORY_STYLE: dict[str, tuple[str, str]] = {
     "Продукты": ("🛒", "food"),
     "Кафе/рестораны": ("🍽️", "cafe"),
+    "Повар": ("👨‍🍳", "chef"),
     "Транспорт": ("🚕", "transport"),
     "Авто": ("🚗", "auto"),
     "Жильё/коммуналка": ("🏠", "home"),
@@ -57,7 +59,10 @@ CATEGORY_GUIDANCE = (
     "to 'Транспорт', which is for public/shared transport (taxi, bus, metro, etc.). "
     "'Кошечка' is everything for the household cat: cat food and treats, litter, "
     "toys, scratching posts, vet visits and pet medicine — it takes priority over "
-    "'Продукты' and 'Здоровье' (e.g. cat food bought at a supermarket is 'Кошечка')."
+    "'Продукты' and 'Здоровье' (e.g. cat food bought at a supermarket is 'Кошечка'). "
+    "'Повар' is payment for a hired cook's work (home-cooked meals prepared for us) — "
+    "the cook's fee only; the groceries bought for the cooking stay in 'Продукты', and "
+    "eating out or food delivery is 'Кафе/рестораны'."
 )
 
 

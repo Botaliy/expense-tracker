@@ -1,7 +1,7 @@
 CATEGORIES: list[str] = [
     "Продукты",
     "Кафе/рестораны",
-    "Повар",
+    "Помощь по дому",
     "Транспорт",
     "Авто",
     "Жильё/коммуналка",
@@ -23,7 +23,7 @@ DEFAULT_CATEGORY = "Прочее"
 CATEGORY_STYLE: dict[str, tuple[str, str]] = {
     "Продукты": ("🛒", "food"),
     "Кафе/рестораны": ("🍽️", "cafe"),
-    "Повар": ("👨‍🍳", "chef"),
+    "Помощь по дому": ("🤝", "help"),
     "Транспорт": ("🚕", "transport"),
     "Авто": ("🚗", "auto"),
     "Жильё/коммуналка": ("🏠", "home"),
@@ -48,7 +48,8 @@ CATEGORY_GUIDANCE = (
     "vapes), even if bought in a grocery store — it never goes into 'Продукты'. "
     "'Дом' is household supplies and small homeware: cleaning products, sponges, "
     "gloves, paper towels, air fresheners, dishes, glasses, trays, food containers — "
-    "as opposed to 'Жильё/коммуналка', which is rent, bills and home services. "
+    "as opposed to 'Жильё/коммуналка', which is rent, utility bills and building/apartment "
+    "fees (paid people — cleaner, cook — are 'Помощь по дому'). "
     "'Техника' covers electronics and gaming: computer/console hardware and accessories, "
     "software, and video games. "
     "'Красота' covers cosmetics and personal grooming services: makeup/skincare products, "
@@ -60,14 +61,15 @@ CATEGORY_GUIDANCE = (
     "'Кошечка' is everything for the household cat: cat food and treats, litter, "
     "toys, scratching posts, vet visits and pet medicine — it takes priority over "
     "'Продукты' and 'Здоровье' (e.g. cat food bought at a supermarket is 'Кошечка'). "
-    "'Повар' is payment for a hired cook's work (home-cooked meals prepared for us) — "
-    "the cook's fee only; the groceries bought for the cooking stay in 'Продукты', and "
-    "eating out or food delivery is 'Кафе/рестораны'."
+    "'Помощь по дому' is payment for people hired to work for the household: a cook "
+    "(home-cooked meals prepared for us), a cleaner, a nanny, a handyman — their fee only; "
+    "the groceries bought for the cooking stay in 'Продукты', cleaning supplies in 'Дом', "
+    "and eating out or food delivery is 'Кафе/рестораны'."
 )
 
 
 # Categories that were renamed: old stored or model-supplied names still map.
-RENAMED_CATEGORIES = {"Алкоголь": "Алкоголь/табак"}
+RENAMED_CATEGORIES = {"Алкоголь": "Алкоголь/табак", "Повар": "Помощь по дому"}
 
 
 def normalize_category(value: str | None) -> str:

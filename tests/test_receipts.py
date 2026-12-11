@@ -501,3 +501,27 @@ def test_cat_category_uses_drawn_icon_but_emoji_in_selects(logged_in_client):
 
     home = logged_in_client.get("/").text
     assert 'class="cat-icon"' in home
+
+
+def test_renamed_category_moves_stored_rows_on_startup(client):  # noqa: ARG001 — sets up the test database
+    import app.database as db_module
+    from app.models import Budget, ForecastExclusion, LineItem, Receipt
+
+    with db_module.SessionLocal() as db:
+        receipt = Receipt(total_amount=80)
+        receipt.items.append(LineItem(description="Работа повара", amount=80, category="Повар"))
+        db.add_all([
+            receipt,
+            Budget(category="Повар", monthly_limit=400),
+            Budget(category="Помощь по дому", monthly_limit=600),
+            ForecastExclusion(kind="category", value="Повар"),
+        ])
+        db.commit()
+
+    db_module.init_db()
+    with db_module.SessionLocal() as db:
+        assert db.query(LineItem).one().category == "Помощь по дому"
+        # The budget already set under the new name wins over the old one.
+        assert [(b.category, b.monthly_limit) for b in db.query(Budget)] == [("Помощь по дому", 600)]
+        assert db.query(ForecastExclusion).filter_by(kind="category", value="Помощь по дому").count() == 1
+        assert db.query(ForecastExclusion).filter_by(value="Повар").count() == 0

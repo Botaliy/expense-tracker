@@ -49,6 +49,7 @@ def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
     _add_missing_indexes()
+    _rename_categories()
     if new_exclusions:
         with Session(engine) as db:
             seed_default_exclusions(db)
@@ -77,6 +78,31 @@ def _add_missing_columns() -> None:
                 for index in table.indexes:
                     if column.name in index.columns:
                         index.create(conn, checkfirst=True)
+
+
+def _rename_categories() -> None:
+    """Move stored rows from a renamed category to its new name.
+
+    Where the new name is already taken in a unique column (a budget, a
+    forecast exclusion), the row under the new name stays and the old one goes.
+    """
+    from app.categories import RENAMED_CATEGORIES
+
+    with engine.begin() as conn:
+        for old, new in RENAMED_CATEGORIES.items():
+            params = {"old": old, "new": new}
+            for table in ("line_items", "category_rules"):
+                conn.execute(text(f"UPDATE {table} SET category = :new WHERE category = :old"), params)
+            conn.execute(text("UPDATE OR IGNORE budgets SET category = :new WHERE category = :old"), params)
+            conn.execute(text("DELETE FROM budgets WHERE category = :old"), params)
+            conn.execute(
+                text("UPDATE OR IGNORE forecast_exclusions SET value = :new WHERE kind = 'category' AND value = :old"),
+                params,
+            )
+            conn.execute(text("DELETE FROM forecast_exclusions WHERE kind = 'category' AND value = :old"), params)
+            conn.execute(
+                text("UPDATE challenges SET target = :new WHERE kind = 'category' AND target = :old"), params
+            )
 
 
 def _add_missing_indexes() -> None:

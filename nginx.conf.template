@@ -80,6 +80,20 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # Manga reading progress sync — separate compose project (/root/manga-sync)
+    # on the same docker network. It checks a bearer token on every request
+    # itself. Resolved at request time, like greek-cards.
+    location /manga/ {
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $manga_upstream http://manga-sync:8000;
+        rewrite ^/manga/(.*)$ /$1 break;
+        proxy_pass $manga_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     # The bundled script and fonts never change under the same name (the
     # version is in it): the phone keeps them instead of asking every page.
     location ~ ^/static/(vendor|fonts)/ {

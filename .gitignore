@@ -5,6 +5,7 @@ __pycache__/
 data/*.db
 data/*.db-wal
 data/*.db-shm
+data/demo-uploads/
 uploads/*
 !uploads/.gitkeep
 .pytest_cache/

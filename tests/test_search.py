@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 
 def _add(client, description, amount, store="", day=None, category="Продукты"):
@@ -106,7 +106,7 @@ def test_store_suggestion_counts_visits_not_items(logged_in_client):
 
 
 def test_search_ignores_items_older_than_a_year(logged_in_client):
-    _add(logged_in_client, "Пиво старое", "3", day=date.today().replace(year=date.today().year - 2))
+    _add(logged_in_client, "Пиво старое", "3", day=date.today() - timedelta(days=730))
     _add(logged_in_client, "Пиво свежее", "4")
     page = _results(logged_in_client.get("/search", params={"q": "пиво"}).text)
     assert "Пиво свежее" in page

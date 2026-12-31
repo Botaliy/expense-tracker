@@ -7,12 +7,15 @@ The database is data/demo.db, made anew on every start. Your own data isn't touc
 
 import os
 import random
+import shutil
 from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = "data/demo.db"
+UPLOAD_DIR = "data/demo-uploads"
 MONTHS = 8
+CHALLENGE = "Развлечения"
 
 # store, category, days between visits, [(line, product, price)]
 HABITS = [
@@ -47,6 +50,7 @@ def seed(today: date) -> None:
 
     init_db()
     rnd = random.Random(7)
+    began = today - timedelta(days=4)
     start = (today.replace(day=1) - timedelta(days=30 * (MONTHS - 1))).replace(day=1)
 
     def receipt(day: date, store: str, category: str, lines: list[tuple]) -> Receipt:
@@ -60,7 +64,9 @@ def seed(today: date) -> None:
     with SessionLocal() as db:
         for store, category, every, goods in HABITS:
             day = start + timedelta(days=rnd.randrange(every))
-            while day <= today:
+            # Nothing bought in the challenge's category since it began, or it would be lost already.
+            last = began - timedelta(days=1) if category == CHALLENGE else today
+            while day <= last:
                 rise = 1 + 0.012 * (day - start).days / 30  # prices creep up
                 some = rnd.sample(goods, rnd.randint(max(1, len(goods) // 2), len(goods)))
                 db.add(receipt(day, store, category,
@@ -69,7 +75,7 @@ def seed(today: date) -> None:
         month = start
         while month <= today:
             for store, category, on, price in MONTHLY:
-                if month.replace(day=on) <= today:
+                if month.replace(day=on) <= (began - timedelta(days=1) if category == CHALLENGE else today):
                     db.add(receipt(month.replace(day=on), store, category, [(store, None, price)]))
             month = (month + timedelta(days=32)).replace(day=1)
         first = f"{start:%Y-%m}"
@@ -79,13 +85,14 @@ def seed(today: date) -> None:
             Goal(name="Отпуск в горах", target=3000, deadline=(today + timedelta(days=150)).replace(day=1), saved_before=300, start_month=first),
         ])
         db.commit()
-        challenges.start(db, "category", "Развлечения", 14, today=today - timedelta(days=4))
+        challenges.start(db, "category", CHALLENGE, 14, today=began)
 
 
 def main() -> None:
     for suffix in ("", "-wal", "-shm"):
         (ROOT / (DB_PATH + suffix)).unlink(missing_ok=True)
-    os.environ.update(DB_PATH=DB_PATH, UPLOAD_DIR="data/demo-uploads", AUTH_USERNAME="demo", SECRET_KEY="demo", ANTHROPIC_API_KEY="")
+    shutil.rmtree(ROOT / UPLOAD_DIR, ignore_errors=True)
+    os.environ.update(DB_PATH=DB_PATH, UPLOAD_DIR=UPLOAD_DIR, AUTH_USERNAME="demo", SECRET_KEY="demo", ANTHROPIC_API_KEY="")
     from app.auth import hash_password
 
     os.environ["AUTH_PASSWORD_HASH"] = hash_password("demo")
@@ -96,8 +103,9 @@ def main() -> None:
 
     import uvicorn
 
-    print("Demo: http://127.0.0.1:8000, login demo / demo")
-    uvicorn.run("app.main:app", host="127.0.0.1", port=int(os.environ.get("PORT", 8000)), log_level="warning")
+    port = int(os.environ.get("PORT", 8000))
+    print(f"Demo: http://127.0.0.1:{port}, login demo / demo", flush=True)
+    uvicorn.run("app.main:app", host="127.0.0.1", port=port, log_level="warning")
 
 
 if __name__ == "__main__":

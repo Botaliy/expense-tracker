@@ -8,10 +8,10 @@ from tests.factories import add_expense, session
 START = date(2026, 10, 5)
 
 
-def _cafe_habit():
+def _cafe_habit(start=START):
     # 90 days before the start: a 9 € café visit every 3 days → 21 € a week.
     for i in range(1, 91, 3):
-        add_expense(START - timedelta(days=i), "Costa", 9, "Кафе/рестораны", product="coffee to go")
+        add_expense(start - timedelta(days=i), "Costa", 9, "Кафе/рестораны", product="coffee to go")
 
 
 def test_week_without_is_won_when_nothing_bought(client):
@@ -62,7 +62,7 @@ def test_suggestions_skip_busy_and_necessary(client):
 
 
 def test_challenges_page_and_dashboard(logged_in_client):
-    _cafe_habit()
+    _cafe_habit(date.today())  # the pages look at the last 30 real days
     page = logged_in_client.get("/challenges").text
     assert "Неделя без: coffee to go" in page
 

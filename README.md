@@ -1,97 +1,52 @@
 # Expense Tracker
 
-Личное веб-приложение для учёта трат: загружаешь фото чека, Claude (vision) распознаёт
-позиции и раскладывает их по фиксированному списку категорий, дальше можно смотреть
-траты по месяцам на дашборде.
+Take a photo of a receipt, and Claude reads every line and puts it into a category. The rest of the app answers
+the questions that follow: where the money went, what got more expensive, and whether the goals still fit.
 
-## Что умеет
+A personal project in daily use. The interface is in Russian.
 
-- **Чеки по фото** — Claude раскладывает позиции по категориям. Можно выбрать несколько фото сразу.
-  Одно и то же фото повторно не распознаётся, а похожие чеки (тот же магазин, день и сумма) помечаются «дубль?».
-  Хранится не оригинал, а уменьшенная копия (до 1568 px, ~200–400 КБ) — ровно то, что видит Claude,
-  так что повторное распознавание ничего не теряет. Фото, загруженные раньше, сжимает
-  `scripts/shrink_uploads.py` (на сервере: `docker compose exec app uv run python scripts/shrink_uploads.py`,
-  с `--dry-run` только покажет, сколько освободится; оригиналы удаляются).
-- **Приложение на телефоне (PWA)** — «Добавить на экран Домой»; на Android фото чека можно
-  отправить прямо из галереи через «Поделиться → Траты».
-- **Импорт выписок** (Ещё → Импорт выписки) — CSV из Revolut или Bank of Cyprus. Перед импортом
-  видно, какие операции совпали с уже загруженными чеками (сумма до цента, дата ±2 дня): они
-  привязываются, а не дублируются. Повторная загрузка того же периода ничего не задвоит. Фото чека,
-  загруженное после импорта, заменяет запись из выписки.
-- **Правила** — исправил категорию у позиции, и она запомнится для той же строки в том же магазине.
-- **Бюджеты** — лимиты по категориям, темп месяца, предупреждения на дашборде.
-- **Обычный уровень** — у каждой категории на дашборде засечка «сколько обычно» (среднее за полгода, для
-  текущего месяца — на то же число); что сильно выше обычного, краснеет и попадает в «Обрати внимание».
-  Прогноз месяца — потрачено плюс сколько обычно уходит до конца месяца, так что аренда 1-го его не раздувает.
-- **Цели** — на что копишь и к какому месяцу. Отложено = доход (вводишь сам) − траты; видно, сколько
-  можно тратить в месяц, чтобы успеть ко всем целям.
-- **Челленджи** — неделя/две/месяц без категории или товара (или с лимитом). Следит само по чекам и
-  выписке, показывает, на чём сорвался и сколько сэкономлено; подсказывает, с чего начать.
-- **Итоги** — месяц, квартал или год карточками: сколько ушло и к прошлому периоду, главная категория,
-  место и покупка периода, самый дорогой день и день недели, дольше всего без трат, что выросло и упало.
-  Аренда и связь в рекордах не участвуют, только в общей сумме.
-- **Отчёт за месяц** (Ещё → Отчёт за месяц) — куда ушли деньги и сравнение с прошлым месяцем, что растёт,
-  что хорошо и где сэкономить, как месяц сходится с целями. Годовые платежи (страховка, годовой счёт) отмечаются
-  там же и не портят сравнение месяцев. Кнопка «Создать ссылку» даёт ссылку на 30 дней, по которой отчёт
-  открывается без входа и только для чтения; отозвать можно в любой момент.
-- **Что если** — выбираешь категорию, товар или место и насколько меньше тратить: сколько это в месяц,
-  год и за 5 лет и насколько раньше соберутся цели. Плюс готовые идеи, где больше всего набегает.
-- **Цены** — что подорожало в том же магазине и где то же самое дешевле.
-- **Регулярные платежи** — аренда, связь, подписки; напоминание, если в этом месяце платежа не видно.
-- **Список покупок** — сам подтягивает то, что скоро закончится, плюс свои пункты.
-- **Спросить** — вопрос о тратах обычными словами; Claude сам пишет SQL (только чтение).
-- **Разбор месяца** — кнопка на дашборде: Claude сравнивает месяц с обычным (среднее за прошлые
-  полгода, для текущего месяца — на тот же день) и пишет, где ушло больше, какие мелочи набегают и
-  что поправить. Разбор сохраняется, повторно открыть бесплатно; если чеки потом менялись, будет пометка.
+![Dashboard, expenses, monthly recap and goals, with made-up data](docs/screens.jpg)
 
-## Стек
+## What it does
 
-- FastAPI + SQLAlchemy + SQLite
-- Jinja2 + HTMX (без отдельного фронтенда)
-- Session-based логин с одним захардкоженным пользователем
-- Anthropic API (`claude-haiku-5-5`, vision + tool use) для распознавания чеков
+- **Receipts from photos**: line items, categories and a generic product name, so prices compare across shops.
+  The same photo is never read twice, and look-alike receipts are marked as possible duplicates.
+- **Bank statement import** (Revolut, Bank of Cyprus): rows are matched with photographed receipts instead of doubling them.
+- **Month forecast, budgets, goals, challenges**, and a "what if I spent less on this" calculator.
+- **Questions in plain words**: "how much did cafés cost this summer?"
+- **Installable PWA**: on Android a receipt can be shared straight from the gallery.
 
-## Установка
+The full list is in [docs/features.md](docs/features.md) (in Russian).
+
+## Try it
+
+No API key needed. This starts the app with made-up data in a separate database:
 
 ```bash
 uv sync
-cp .env.example .env
+uv run python -m scripts.demo      # http://127.0.0.1:8000, login demo / demo
 ```
 
-Заполни `.env`:
-- `ANTHROPIC_API_KEY` — ключ из https://console.anthropic.com/settings/keys
-- `SECRET_KEY` — любая случайная строка (`python -c "import secrets;print(secrets.token_hex(32))"`)
-- `AUTH_USERNAME` — твой логин
-- `AUTH_PASSWORD_HASH` — сгенерируй командой:
+## Worth a look in the code
+
+- **The model writes SQL, but can't change anything** ([app/ask.py](app/ask.py)). It gets the schema and one tool.
+  The tool opens a read-only connection, accepts a single `SELECT`, caps the rows and stops slow queries.
+- **Importing the same statement twice changes nothing** ([app/bank_import.py](app/bank_import.py)). Every row has a stable
+  fingerprint; matching to receipts goes by amount and nearby date.
+- **Corrections stick** ([app/rules.py](app/rules.py)). Fix a category once, and the same line in the same shop gets it next time.
+- **Every model call is logged with its cost** ([app/usage.py](app/usage.py)).
+
+## Stack
+
+FastAPI, SQLAlchemy, SQLite, Jinja2 with HTMX, Anthropic API. No separate frontend and no build step.
+Runs in Docker behind nginx on a small VPS.
+
+## Development
 
 ```bash
-uv run python scripts/hash_password.py "твой-пароль"
-```
-
-## Запуск
-
-```bash
+cp .env.example .env               # ANTHROPIC_API_KEY, login, password hash, SECRET_KEY
 uv run uvicorn app.main:app --reload
-```
-
-Открой http://127.0.0.1:8000, залогинься, загрузи фото чека.
-
-## Тесты
-
-```bash
 uv run pytest
 ```
 
-## Деплой на VPS (Oracle Cloud Free Tier)
-
-```bash
-docker build -t expense-tracker .
-docker run -d --name expense-tracker \
-  --env-file .env \
-  -p 8000:8000 \
-  -v $(pwd)/data:/app/data \
-  -v $(pwd)/uploads:/app/uploads \
-  expense-tracker
-```
-
-Дальше — Nginx/Caddy как reverse proxy с TLS перед контейнером (по желанию).
+Deployment: [docs/deploy.md](docs/deploy.md) (in Russian).

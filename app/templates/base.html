@@ -261,7 +261,8 @@
         .tip b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
         .tip .cents { color: inherit; opacity: .7; }
         .col:first-child .tip { left: 0; transform: translate(0, -10px); }
-        .col:last-child .tip { left: auto; right: 0; transform: translate(0, -10px); }
+        /* The last two: a tip past the screen edge would widen the whole page on a phone. */
+        .col:last-child .tip, .col:nth-last-child(2):not(:first-child) .tip { left: auto; right: 0; transform: translate(0, -10px); }
         .col:hover .tip, .col:focus-visible .tip { opacity: 1; }
         .col:hover .cap, .col:focus-visible .cap { opacity: 0; }
         .x-axis { grid-column: 2; display: grid; margin-top: 6px; }
